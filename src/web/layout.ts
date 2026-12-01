@@ -1,3 +1,5 @@
+import { SITE_ORIGIN } from "../seo/config.js";
+
 /**
  * Server-rendered pages in the Moonlight design system (spec: "Design system:
  * Moonlight"): black and white, hard edges, mono headlines, one moon-yellow
@@ -47,7 +49,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,ui-sans
 main{max-width:860px;margin:0 auto;padding:48px 16px 96px}
 header.top{display:flex;justify-content:space-between;align-items:center;max-width:860px;margin:0 auto;padding:24px 16px;border-bottom:1px solid var(--line)}
 header.top a{color:var(--ink);text-decoration:none}
-.brand{font:700 18px/1 "JetBrains Mono",ui-monospace,monospace;letter-spacing:-.045em}
+.brand{display:block;line-height:0;padding:6px 0}.brand img{display:block;height:20px;width:auto}
+@media (max-width:400px){.brand img{height:17px}}
 nav a{font:500 13px "JetBrains Mono",ui-monospace,monospace;margin-left:16px}
 h1{font:700 40px/1.05 "JetBrains Mono",ui-monospace,monospace;letter-spacing:-.045em;margin:0 0 24px}
 h2{font:700 22px/1.1 "JetBrains Mono",ui-monospace,monospace;letter-spacing:-.03em;margin:48px 0 16px}
@@ -87,6 +90,13 @@ export interface PageOptions {
   head?: Html;
 }
 
+/** The brand logo files the marketing site serves (one source; the product shows the static cursor). */
+const LOGO = {
+  light: `${SITE_ORIGIN}/assets/whichsitesuse-logo-light.svg`,
+  dark: `${SITE_ORIGIN}/assets/whichsitesuse-logo-dark.svg`,
+  favicon: `${SITE_ORIGIN}/assets/favicon.svg`,
+};
+
 export function page({ title, body, signedIn, isAdmin, head }: PageOptions): string {
   return `<!doctype html>${html`<html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -94,9 +104,10 @@ export function page({ title, body, signedIn, isAdmin, head }: PageOptions): str
 <title>${title} · WhichSitesUse</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="icon" href="${LOGO.favicon}" type="image/svg+xml">
 <style>${raw(CSS)}</style>${head ?? ""}
 </head><body>
-<header class="top"><a class="brand" href="/">whichsitesuse<span class="mark">_</span></a>
+<header class="top"><a class="brand" href="${SITE_ORIGIN}/" aria-label="WhichSitesUse home"><picture><source srcset="${LOGO.dark}" media="(prefers-color-scheme: dark)"><img src="${LOGO.light}" alt="WhichSitesUse" width="173" height="20"></picture></a>
 <nav>${
     signedIn
       ? html`<a href="/account">account</a>${isAdmin ? html`<a href="/admin">admin</a>` : ""}<form class="inline" method="post" action="/logout"><button class="secondary small" style="margin-left:16px">sign out</button></form>`

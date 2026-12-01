@@ -67,7 +67,8 @@ describe.skipIf(!TEST_DATABASE_URL)("support requests", () => {
     const [mail] = supportMails();
     expect(mail).toMatchObject({ template: "adminAlert", subject: "[WhichSitesUse] Support: bo@acme-agency.com (Billing or credits)" });
     expect(mail!.data.subject).toBe("Support: bo@acme-agency.com (Billing or credits)");
-    expect(mail!.text).toContain("From: bo@acme-agency.com.");
+    // Without the support template's id, it goes out as an admin alert and says who to reply to.
+    expect(mail!.text).toContain("From: bo@acme-agency.com. Reply to that address");
     expect(mail!.text).toContain("Sent from: the help form on the account page");
     expect(mail!.text).toContain("My top-up didn't show up in my balance.");
     expect(mail!.text).toContain("- Plan: no plan");
@@ -100,6 +101,15 @@ describe.skipIf(!TEST_DATABASE_URL)("support requests", () => {
       code: "rate_limited",
     });
     expect(supportMails()).toHaveLength(SUPPORT_LIMITS.perHour);
+  });
+
+  it("sets Reply-To to the customer once the support template is configured", async () => {
+    const { account } = await makeAccount(t.services, "ha@acme.com");
+    const services = { ...t.services, config: { ...t.config, LOOPS_TEMPLATE_SUPPORT: "cm_support" } };
+    await sendSupportRequest(services, { account, message: "Can I get an invoice with my VAT number?", topic: "billing", source: "portal" });
+    const [mail] = supportMails();
+    expect(mail).toMatchObject({ template: "support", data: { replyTo: "ha@acme.com", subject: "Support: ha@acme.com (Billing or credits)" } });
+    expect(mail!.text).toContain("From: ha@acme.com (replying to this email reaches them)");
   });
 
   it("tells the person to email directly when the email can't be sent", async () => {

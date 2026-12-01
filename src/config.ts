@@ -73,6 +73,8 @@ const schema = z.object({
   LOOPS_TEMPLATE_CREDITS_APPROVED: z.string().optional(),
   LOOPS_TEMPLATE_CREDITS_DENIED: z.string().optional(),
   LOOPS_TEMPLATE_ADMIN_ALERT: z.string().optional(),
+  // Support requests. Until it's set, they go out with the admin-alert template (no Reply-To).
+  LOOPS_TEMPLATE_SUPPORT: z.string().optional(),
 
   // PostHog, for product events sent from the server (sign-ups, MCP and API calls, payments).
   // Without the key no events are sent. The key is a project token, not a secret.

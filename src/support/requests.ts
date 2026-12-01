@@ -8,8 +8,8 @@ import type { Services } from "../services.js";
 /**
  * Support requests, from the help form on the account pages and from the contact_support
  * tool. Each one is stored, then emailed to SUPPORT_EMAIL with the account's context (email,
- * plan, credits, recent errors) so nobody has to ask who they are. It uses the admin-alert
- * Loops template, so there is no new template to set up.
+ * plan, credits, recent errors) so nobody has to ask who they are. It goes out with the support
+ * Loops template (Reply-To set to the customer), or the admin-alert one until that is configured.
  */
 
 export const SUPPORT_TOPICS = ["billing", "account", "data", "bug", "other"] as const;
@@ -112,12 +112,15 @@ export async function sendSupportRequest(services: Services, req: SupportRequest
   const id = rows[0]!.id;
 
   try {
-    const text = await supportEmailText(services, { ...req, message, topic }, id);
+    // The support template sets Reply-To to the customer, so a reply reaches them. Until its id is
+    // configured, the admin-alert template carries the same text, and the reply goes to its sender.
+    const replyable = Boolean(services.config.LOOPS_TEMPLATE_SUPPORT?.trim());
+    const text = await supportEmailText(services, { ...req, message, topic }, id, replyable);
     const subject = `Support: ${account.email} (${TOPIC_LABELS[topic]})`;
     await services.mailer.send({
       to: services.config.SUPPORT_EMAIL,
-      template: "adminAlert",
-      data: { subject, text },
+      template: replyable ? "support" : "adminAlert",
+      data: replyable ? { subject, text, replyTo: account.email } : { subject, text },
       subject: `[WhichSitesUse] ${subject}`,
       text,
     });
@@ -144,6 +147,7 @@ export async function supportEmailText(
   services: Services,
   req: SupportRequest & { topic: SupportTopic },
   id: string,
+  replyable = false,
 ): Promise<string> {
   const { account } = req;
   const [balance, errors] = await Promise.all([
@@ -158,7 +162,9 @@ export async function supportEmailText(
   const plan = account.plan === "none" ? "no plan" : `${PLANS[account.plan].name}${account.plan_renews_at ? `, renews ${day(account.plan_renews_at)}` : ""}`;
   const via = `${SOURCE_LABELS[req.source]}${req.client ? ` (${req.client})` : ""}`;
   const lines = [
-    `From: ${account.email}. Reply to that address: replying to this email reaches you, not them.`,
+    replyable
+      ? `From: ${account.email} (replying to this email reaches them)`
+      : `From: ${account.email}. Reply to that address: replying to this email reaches you, not them.`,
     `Topic: ${TOPIC_LABELS[req.topic]}`,
     `Sent from: ${via}`,
     "",

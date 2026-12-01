@@ -1,13 +1,14 @@
 # Transactional emails (Loops)
 
-The app sends five emails, each a Loops transactional email. The MJML for each is in
+The app sends six emails, each a Loops transactional email. The MJML for each is in
 [`docs/emails/`](emails/) and is the source of truth for the copy, preview text and look. To change
 one: edit its MJML, zip it as `index.mjml`, then in Loops open the email, Edit Draft > Code >
 Upload another email, and Publish. Subjects are set in Loops (below). Copy goes through the
 humanizer skill before it ships.
 
-Sender for all five: WhichSitesUse, from andrew@mail.whichsitesuse.com, replies to Andrew (the
-Loops defaults). Each template's transactional ID goes in the env var named below, on the API
+Sender for all six: WhichSitesUse, from andrew@mail.whichsitesuse.com, replies to Andrew (the
+Loops defaults), except the support request, whose Reply-To is the data variable `replyTo` (in Loops: the
+`>` button beside the sender fields, then the data variable icon in Reply to). Each template's transactional ID goes in the env var named below, on the API
 service; Loops refuses a send that leaves out a data variable the template uses.
 
 | Email | MJML | Subject | Data variables | Env var |
@@ -17,7 +18,12 @@ service; Loops refuses a send that leaves out a data variable the template uses.
 | Free credits approved | `credits-approved.mjml` | Your free WhichSitesUse credits are in | `credits`, `accountUrl` | `LOOPS_TEMPLATE_CREDITS_APPROVED` |
 | Free credits denied | `credits-denied.mjml` | About your WhichSitesUse credit request | `accountUrl` | `LOOPS_TEMPLATE_CREDITS_DENIED` |
 | Admin alert | `admin-alert.mjml` | [WhichSitesUse] {subject} | `subject`, `text` | `LOOPS_TEMPLATE_ADMIN_ALERT` |
+| Support request | `support.mjml` | [WhichSitesUse] {subject} | `subject`, `text`, `replyTo` | `LOOPS_TEMPLATE_SUPPORT` |
 
 The admin alert goes to `ADMIN_ALERT_EMAIL` when free grants in a day pass `ALERT_GRANTS_PER_DAY`,
 one network gets more than two grants in a week, or billing needs a look (a refund of spent
 credits, a dispute, a second subscription).
+
+The support request goes to `SUPPORT_EMAIL` from the `/help` form and the `contact_support` tool, with Reply-To
+set to the customer. Until `LOOPS_TEMPLATE_SUPPORT` is set, it goes out with the admin-alert template instead, and
+replies then reach Andrew rather than the customer.

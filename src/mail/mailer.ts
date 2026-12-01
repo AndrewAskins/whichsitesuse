@@ -12,6 +12,8 @@ export const TEMPLATES = {
   creditsApproved: { config: "LOOPS_TEMPLATE_CREDITS_APPROVED", variables: ["credits", "accountUrl"] },
   creditsDenied: { config: "LOOPS_TEMPLATE_CREDITS_DENIED", variables: ["accountUrl"] },
   adminAlert: { config: "LOOPS_TEMPLATE_ADMIN_ALERT", variables: ["subject", "text"] },
+  // Reply-To is set to {replyTo} in Loops, so answering the email reaches the customer.
+  support: { config: "LOOPS_TEMPLATE_SUPPORT", variables: ["subject", "text", "replyTo"] },
 } as const satisfies Record<string, { config: keyof Config; variables: readonly string[] }>;
 
 export type TemplateName = keyof typeof TEMPLATES;

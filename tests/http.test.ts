@@ -26,6 +26,12 @@ afterAll(() => {
 });
 
 describe("REST", () => {
+  it("sends a browser at the root to the marketing site when accounts are off", async () => {
+    const res = await fetch(`${base}/`, { redirect: "manual" });
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe("https://whichsitesuse.com");
+  });
+
   it("reports health and the loaded crawl", async () => {
     const body = await (await fetch(`${base}/health`)).json();
     expect(body).toMatchObject({ ok: true, snapshot: { crawl_date: "2026-10-01" }, serving_httparchive: true });

@@ -12,6 +12,7 @@ import { operations as allOperations } from "./operations/index.js";
 import type { Operation } from "./operations/types.js";
 import { ogRouter } from "./og/routes.js";
 import { seoRouter } from "./seo/routes.js";
+import { SITE_ORIGIN } from "./seo/config.js";
 import type { PagePlan } from "./seo/pages.js";
 import type { Services } from "./services.js";
 import { cors, oauthApiRoutes } from "./web/oauth.js";
@@ -83,6 +84,9 @@ export function createApp({
   app.use(ogRouter(getSeoPlan));
 
   if (services) app.use(webRouter(services));
+
+  // People who open api.whichsitesuse.com in a browser land in their account (or sign-in), not on a JSON 404.
+  app.get("/", (_req, res) => res.redirect(302, services ? "/account" : SITE_ORIGIN));
 
   app.use((_req, res) => res.status(404).json({ error: { code: "not_found", message: "No such endpoint." } }));
   return app;

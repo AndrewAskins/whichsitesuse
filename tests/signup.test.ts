@@ -177,6 +177,12 @@ describe.skipIf(!TEST_DATABASE_URL)("sign-up and the free grant", () => {
     expect(await (await b.get("/account?msg=Your%20account%20is%20locked")).text()).not.toContain("Your account is locked");
   });
 
+  it("sends browsers that open the API's root to their account", async () => {
+    const res = await new Browser(base).get("/");
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe("/account");
+  });
+
   it("sends signed-out visitors from /account to sign in", async () => {
     const res = await new Browser(base).get("/account");
     expect(res.status).toBe(303);

@@ -89,6 +89,13 @@ button.primary{background:var(--moon);color:#0B0B0B;border-color:#0B0B0B;font-we
 .topup select{width:auto;max-width:100%}
 .plan .credits{font-size:14px}
 .stat .label{display:block;line-height:1.35}
+.buy.quiet{border:1.5px solid var(--line);padding:0;margin:24px 0}
+.buy.quiet summary{cursor:pointer;padding:14px 16px;font:500 13px "JetBrains Mono",ui-monospace,monospace;color:var(--muted)}
+.buy.quiet summary:hover,.buy.quiet[open] summary{color:var(--ink)}
+.buy.quiet[open]{padding:0 16px 8px}.buy.quiet[open] summary{padding-left:0;padding-right:0}
+.buy.quiet .plan{border-color:var(--line)}
+.buy.quiet .plan.current{background:transparent;color:inherit;border-color:var(--strong)}
+.buy.quiet .plan.current .label{color:var(--ink)}.buy.quiet .plan.current .muted{color:var(--muted)}
 @media (max-width:480px){.buy{padding:16px}.plans{grid-template-columns:1fr 1fr;gap:8px}.plan{padding:12px}.plan .price{font-size:20px}
 .stats{gap:8px}.stat{min-width:0;flex:1 1 0;padding:12px}.stat b{font-size:22px}.stat .muted{font-size:13px}}
 `;

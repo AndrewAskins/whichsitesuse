@@ -112,15 +112,30 @@ export async function sendSupportRequest(services: Services, req: SupportRequest
   const id = rows[0]!.id;
 
   try {
-    // The support template sets Reply-To to the customer, so a reply reaches them. Until its id is
-    // configured, the admin-alert template carries the same text, and the reply goes to its sender.
+    // The support template sets Reply-To to the customer, so a reply reaches them, and lays each
+    // detail out on its own line from the structured parts. Until its id is configured, the
+    // admin-alert template carries the same content as plain text, and the reply goes to its sender.
     const replyable = Boolean(services.config.LOOPS_TEMPLATE_SUPPORT?.trim());
-    const text = await supportEmailText(services, { ...req, message, topic }, id, replyable);
+    const parts = await supportEmailParts(services, { ...req, message, topic }, id);
+    const text = supportEmailText(parts, replyable);
     const subject = `Support: ${account.email} (${TOPIC_LABELS[topic]})`;
     await services.mailer.send({
       to: services.config.SUPPORT_EMAIL,
       template: replyable ? "support" : "adminAlert",
-      data: replyable ? { subject, text, replyTo: account.email } : { subject, text },
+      data: replyable
+        ? {
+            subject,
+            replyTo: account.email,
+            // Also sent so a template that still lays out \`text\` keeps working while a new one is set up.
+            text,
+            email: parts.email,
+            summary: parts.summary,
+            message: parts.message.map((line) => ({ line })),
+            details: parts.details,
+            errors: parts.errors.map((line) => ({ line })),
+            requestId: parts.requestId,
+          }
+        : { subject, text },
       subject: `[WhichSitesUse] ${subject}`,
       text,
     });
@@ -142,13 +157,25 @@ const SOURCE_LABELS: Record<SupportSource, string> = {
   api: "the REST API (POST /v1/support)",
 };
 
-/** The email body: who, what, and the account context that usually answers "what happened?". */
-export async function supportEmailText(
+/** What a support email says, in parts the template lays out one per line. */
+export interface SupportEmailParts {
+  email: string;
+  /** Topic and where it came from, e.g. "Billing or credits · the help form on the account page". */
+  summary: string;
+  /** The message's lines, blank lines dropped (email clients collapse newlines inside one value). */
+  message: string[];
+  details: { label: string; value: string }[];
+  /** Errors from the last 7 days, newest first, or one line saying there were none. */
+  errors: string[];
+  requestId: string;
+}
+
+/** Who, what, and the account context that usually answers "what happened?". */
+export async function supportEmailParts(
   services: Services,
   req: SupportRequest & { topic: SupportTopic },
   id: string,
-  replyable = false,
-): Promise<string> {
+): Promise<SupportEmailParts> {
   const { account } = req;
   const [balance, errors] = await Promise.all([
     services.ledger.balance(account.id),
@@ -159,34 +186,46 @@ export async function supportEmailText(
       [account.id],
     ),
   ]);
+  const n = (v: number) => v.toLocaleString("en-US");
   const plan = account.plan === "none" ? "no plan" : `${PLANS[account.plan].name}${account.plan_renews_at ? `, renews ${day(account.plan_renews_at)}` : ""}`;
-  const via = `${SOURCE_LABELS[req.source]}${req.client ? ` (${req.client})` : ""}`;
-  const lines = [
+  return {
+    email: account.email,
+    summary: `${TOPIC_LABELS[req.topic]} · ${SOURCE_LABELS[req.source]}${req.client ? ` (${req.client})` : ""}`,
+    message: req.message.split(/\r?\n/).map((l) => l.trim()).filter(Boolean),
+    details: [
+      { label: "Plan", value: plan },
+      { label: "Credits", value: `${n(balance.total)} (plan ${n(balance.plan)}, top-up ${n(balance.topup)}, free ${n(balance.trial)})` },
+      { label: "Trial limits", value: isTrial(account) ? "yes (never paid, no active plan)" : "no" },
+      { label: "Status", value: `${account.status}${account.suspended_reason ? ` (${account.suspended_reason})` : ""}` },
+      { label: "Signed up", value: day(account.created_at) },
+      { label: "Account id", value: account.id },
+    ],
+    errors: errors.rows.length
+      ? errors.rows.map((e) => `${e.created_at.toISOString().slice(0, 16).replace("T", " ")} UTC ${e.operation} (${e.channel}): ${e.error_code ?? "error"}`)
+      : ["none"],
+    requestId: id,
+  };
+}
+
+/** The same content as plain text: for the admin-alert fallback, the log mailer and tests. */
+export function supportEmailText(p: SupportEmailParts, replyable = false): string {
+  return [
     replyable
-      ? `From: ${account.email} (replying to this email reaches them)`
-      : `From: ${account.email}. Reply to that address: replying to this email reaches you, not them.`,
-    `Topic: ${TOPIC_LABELS[req.topic]}`,
-    `Sent from: ${via}`,
+      ? `From: ${p.email} (replying to this email reaches them)`
+      : `From: ${p.email}. Reply to that address: replying to this email reaches you, not them.`,
+    p.summary,
     "",
     "Message:",
-    req.message,
+    ...p.message,
     "",
     "Account:",
-    `- Plan: ${plan}`,
-    `- Credits: ${balance.total.toLocaleString("en-US")} (plan ${balance.plan.toLocaleString("en-US")}, top-up ${balance.topup.toLocaleString("en-US")}, free ${balance.trial.toLocaleString("en-US")})`,
-    `- Trial limits: ${isTrial(account) ? "yes (never paid, no active plan)" : "no"}`,
-    `- Status: ${account.status}${account.suspended_reason ? ` (${account.suspended_reason})` : ""}`,
-    `- Signed up: ${day(account.created_at)}`,
-    `- Account id: ${account.id}`,
+    ...p.details.map((d) => `- ${d.label}: ${d.value}`),
     "",
     "Errors in the last 7 days:",
-    ...(errors.rows.length
-      ? errors.rows.map((e) => `- ${e.created_at.toISOString().slice(0, 16).replace("T", " ")} UTC ${e.operation} (${e.channel}): ${e.error_code ?? "error"}`)
-      : ["- none"]),
+    ...p.errors.map((e) => `- ${e}`),
     "",
-    `Request id: ${id}`,
-  ];
-  return lines.join("\n");
+    `Request id: ${p.requestId}`,
+  ].join("\n");
 }
 
 const day = (d: Date | string) => new Date(d).toISOString().slice(0, 10);

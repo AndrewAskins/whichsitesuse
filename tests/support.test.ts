@@ -70,7 +70,7 @@ describe.skipIf(!TEST_DATABASE_URL)("support requests", () => {
     expect(mail!.data.subject).toBe("Support: bo@acme-agency.com (Billing or credits)");
     // Without the support template's id, it goes out as an admin alert and says who to reply to.
     expect(mail!.text).toContain("From: bo@acme-agency.com. Reply to that address");
-    expect(mail!.text).toContain("Sent from: the help form on the account page");
+    expect(mail!.text).toContain("Billing or credits · the help form on the account page");
     expect(mail!.text).toContain("My top-up didn't show up in my balance.");
     expect(mail!.text).toContain("- Plan: no plan");
     expect(mail!.text).toContain("- Credits: 250");
@@ -110,6 +110,14 @@ describe.skipIf(!TEST_DATABASE_URL)("support requests", () => {
     await sendSupportRequest(services, { account, message: "Can I get an invoice with my VAT number?", topic: "billing", source: "portal" });
     const [mail] = supportMails();
     expect(mail).toMatchObject({ template: "support", data: { replyTo: "ha@acme.com", subject: "Support: ha@acme.com (Billing or credits)" } });
+    // Each detail goes as its own array item, so the template puts it on its own line.
+    expect(mail!.data).toMatchObject({
+      email: "ha@acme.com",
+      summary: "Billing or credits · the help form on the account page",
+      message: [{ line: "Can I get an invoice with my VAT number?" }],
+      errors: [{ line: "none" }],
+    });
+    expect((mail!.data.details as { label: string }[]).map((d) => d.label)).toEqual(["Plan", "Credits", "Trial limits", "Status", "Signed up", "Account id"]);
     expect(mail!.text).toContain("From: ha@acme.com (replying to this email reaches them)");
   });
 
@@ -152,7 +160,7 @@ describe.skipIf(!TEST_DATABASE_URL)("support requests", () => {
       help: { email: "help@whichsitesuse.test", help_url: `${t.config.PUBLIC_BASE_URL}/help` },
     });
     const [mail] = supportMails();
-    expect(mail!.text).toContain('Sent from: an agent, through the contact_support tool (API key "test")');
+    expect(mail!.text).toContain('Billing or credits · an agent, through the contact_support tool (API key "test")');
     expect(mail!.text).toContain("search_sites (mcp): insufficient_credits");
     expect(mail!.text).toContain("- Trial limits: no");
   });
@@ -168,7 +176,7 @@ describe.skipIf(!TEST_DATABASE_URL)("support requests", () => {
     expect((await post()).status).toBe(401);
     const res = await post(secret);
     expect(res.status).toBe(200);
-    expect(supportMails()[0]!.text).toContain("Sent from: the REST API (POST /v1/support)");
+    expect(supportMails()[0]!.text).toContain("Something else · the REST API (POST /v1/support)");
     const { rows } = await t.db.query("SELECT topic FROM support_requests WHERE message = 'How do I export a list as CSV?'");
     expect(rows).toEqual([{ topic: "other" }]);
   });

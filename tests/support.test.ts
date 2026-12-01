@@ -4,6 +4,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { RateLimiter } from "../src/abuse/rateLimit.js";
 import { createApp } from "../src/app.js";
+import { randomToken, sha256 } from "../src/auth/tokens.js";
 import { SUPPORT_LIMITS, sendSupportRequest } from "../src/support/requests.js";
 import { Browser, listen } from "./helpers/browser.js";
 import { createTestDb, makeAccount, TEST_DATABASE_URL, type TestDb } from "./helpers/db.js";
@@ -170,5 +171,53 @@ describe.skipIf(!TEST_DATABASE_URL)("support requests", () => {
     expect(supportMails()[0]!.text).toContain("Sent from: the REST API (POST /v1/support)");
     const { rows } = await t.db.query("SELECT topic FROM support_requests WHERE message = 'How do I export a list as CSV?'");
     expect(rows).toEqual([{ topic: "other" }]);
+  });
+
+  describe("admin Support tab", () => {
+    async function sessionFor(accountId: string) {
+      const token = randomToken(32);
+      await t.db.query(`INSERT INTO web_sessions (account_id, token_hash, expires_at) VALUES ($1, $2, now() + interval '1 day')`, [accountId, sha256(token)]);
+      return `wsu_session=${token}`;
+    }
+    const get = (path: string, cookie: string) => fetch(`${base}${path}`, { headers: { cookie }, redirect: "manual" });
+    async function post(path: string, cookie: string) {
+      const csrf = /name="csrf" value="([^"]+)"/.exec(await (await get("/admin/support", cookie)).text())![1]!;
+      return fetch(`${base}${path}`, {
+        method: "POST",
+        headers: { cookie, "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ csrf }).toString(),
+        redirect: "manual",
+      });
+    }
+
+    it("lists open requests with the account's plan and credits, and moves them to done and back", async () => {
+      await t.db.query("DELETE FROM support_requests");
+      const admin = await makeAccount(t.services, "boss@whichsitesuse.test", { admin: true });
+      const cookie = await sessionFor(admin.account.id);
+      const { account } = await makeAccount(t.services, "jo@acme.com", { credits: 1200, bucket: "topup" });
+      const { id } = await sendSupportRequest(t.services, { account, message: "Line one.\nLine two of my question.", topic: "data", source: "mcp", client: "Claude" });
+
+      let page = await (await get("/admin/support", cookie)).text();
+      expect(page).toContain('<a href="/admin/support">support <span class="mark">1</span></a>');
+      const open = page.slice(page.indexOf("<h2>Open"), page.indexOf("<h2>Done"));
+      expect(open).toContain("<b>jo@acme.com</b>");
+      expect(open).toContain("no plan · 1,200 credits · MCP (Claude) · The data (a missing or wrong result)");
+      expect(open).toContain('<p class="message">Line one.\nLine two of my question.</p>');
+      expect(open).toContain('href="mailto:jo@acme.com?subject=');
+
+      expect((await post(`/admin/support/${id}/done`, cookie)).headers.get("location")).toBe("/admin/support?msg=support_done");
+      page = await (await get("/admin/support", cookie)).text();
+      expect(page).toContain('<a href="/admin/support">support</a>');
+      expect(page).toContain("Nothing open.");
+      expect(page.slice(page.indexOf("<h2>Done"))).toContain("<b>jo@acme.com</b>");
+
+      expect((await post(`/admin/support/${id}/reopen`, cookie)).headers.get("location")).toBe("/admin/support?msg=support_reopened");
+      expect((await post(`/admin/support/${id}/reopen`, cookie)).headers.get("location")).toBe("/admin/support?msg=support_unchanged");
+    });
+
+    it("is hidden from accounts that aren't admins", async () => {
+      const { account } = await makeAccount(t.services, "nosy@acme.com");
+      expect((await get("/admin/support", await sessionFor(account.id))).status).toBe(404);
+    });
   });
 });

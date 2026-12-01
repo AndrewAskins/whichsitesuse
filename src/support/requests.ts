@@ -190,3 +190,52 @@ export async function supportEmailText(
 }
 
 const day = (d: Date | string) => new Date(d).toISOString().slice(0, 10);
+
+export interface SupportRow {
+  id: string;
+  account_id: string;
+  email: string;
+  plan: Account["plan"];
+  source: SupportSource;
+  topic: SupportTopic;
+  message: string;
+  client: string | null;
+  /** Delivery: "failed" means the email never went out, so the request only lives here. */
+  status: "pending" | "sent" | "failed";
+  created_at: Date;
+  resolved_at: Date | null;
+  /** The account's balance now, all buckets. */
+  credits: number;
+}
+
+/** Support requests for the admin tab: open ones (all, newest first) or the latest done ones. */
+export async function listSupportRequests(services: Services, which: "open" | "done", limit = 100): Promise<SupportRow[]> {
+  const { rows } = await services.db.query<Omit<SupportRow, "credits">>(
+    `SELECT r.id, r.account_id, a.email::text AS email, a.plan, r.source, r.topic, r.message, r.client, r.status,
+            r.created_at, r.resolved_at
+       FROM support_requests r JOIN accounts a ON a.id = r.account_id
+      WHERE ${which === "open" ? "r.resolved_at IS NULL" : "r.resolved_at IS NOT NULL"}
+      ORDER BY ${which === "open" ? "r.created_at" : "r.resolved_at"} DESC
+      LIMIT $1`,
+    [limit],
+  );
+  const balances = new Map<string, number>();
+  for (const id of new Set(rows.map((r) => r.account_id))) balances.set(id, (await services.ledger.balance(id)).total);
+  return rows.map((r) => ({ ...r, credits: balances.get(r.account_id) ?? 0 }));
+}
+
+export async function openSupportCount(services: Services): Promise<number> {
+  const { rows } = await services.db.query<{ n: number }>(`SELECT count(*)::int AS n FROM support_requests WHERE resolved_at IS NULL`);
+  return rows[0]!.n;
+}
+
+/** Marks a request done (or open again). Returns false when nothing changed. */
+export async function setSupportResolved(services: Services, id: string, done: boolean): Promise<boolean> {
+  const { rowCount } = await services.db.query(
+    done
+      ? `UPDATE support_requests SET resolved_at = now() WHERE id = $1 AND resolved_at IS NULL`
+      : `UPDATE support_requests SET resolved_at = NULL WHERE id = $1 AND resolved_at IS NOT NULL`,
+    [id],
+  );
+  return Boolean(rowCount);
+}

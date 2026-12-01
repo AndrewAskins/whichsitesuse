@@ -6,6 +6,8 @@ import { FREE_GRANT, GRANT_SIGNALS } from "../billing/plans.js";
 import { log } from "../log.js";
 import { withTransaction } from "../db/pool.js";
 import type { Services } from "../services.js";
+import { PLANS } from "../billing/plans.js";
+import { TOPIC_LABELS, listSupportRequests, openSupportCount, setSupportResolved, type SupportRow } from "../support/requests.js";
 import { csrfField, fmtDate, fmtNum, html, notice, page, type Html } from "./layout.js";
 import { locals, requireAdmin, requireCsrf } from "./session.js";
 
@@ -35,6 +37,9 @@ const MESSAGES: Record<string, (n: number | null) => string> = {
   domain_blocked: () => "That is a free-mail or disposable domain; it can't go on the allowlist.",
   invalid_domain: () => "That doesn't look like a domain.",
   domain_removed: () => "Domain removed from the allowlist.",
+  support_done: () => "Marked done.",
+  support_reopened: () => "Reopened.",
+  support_unchanged: () => "That request had already changed.",
 };
 
 function redirectWith(res: Response, path: string, msg: keyof typeof MESSAGES, n?: number) {
@@ -81,9 +86,10 @@ export function adminRoutes(services: Services): Router {
   router.use(requireAdmin);
 
   async function render(req: Request, res: Response, title: string, body: Html) {
-    const pending = await pendingRequestCount(db);
+    const [pending, support] = await Promise.all([pendingRequestCount(db), openSupportCount(services)]);
     const nav = html`<p class="mono">
       <a href="/admin">dashboard</a> · <a href="/admin/requests">requests${pending ? html` <span class="mark">${pending}</span>` : ""}</a>
+      · <a href="/admin/support">support${support ? html` <span class="mark">${support}</span>` : ""}</a>
       · <a href="/admin/accounts">accounts</a> · <a href="/admin/domains">domains</a></p>`;
     res.send(page({ title, signedIn: true, isAdmin: true, body: html`${nav}${flash(req)}${body}` }));
   }
@@ -251,6 +257,34 @@ export function adminRoutes(services: Services): Router {
     if (rowCount) await notifyRequester(services, id, false);
     redirectWith(res, "/requests", rowCount ? "denied" : "not_pending");
   });
+
+  // --- Support requests -----------------------------------------------------
+
+  router.get("/support", async (req, res) => {
+    const [open, done] = await Promise.all([listSupportRequests(services, "open"), listSupportRequests(services, "done", 25)]);
+    const csrf = csrfField(locals(res).csrf);
+    await render(
+      req,
+      res,
+      "Support",
+      html`<h1>Support</h1>
+      <p class="muted">From the help form and the contact_support tool. Each one was also emailed to ${services.config.SUPPORT_EMAIL}; replying to that email reaches the customer.</p>
+      <h2>Open${open.length ? html` <span class="mark">${fmtNum(open.length)}</span>` : ""}</h2>
+      ${open.length ? open.map((r) => supportCard(r, csrf)) : html`<p class="muted">Nothing open.</p>`}
+      <h2>Done</h2>
+      <p class="muted">The last 25, most recently closed first.</p>
+      ${done.length ? done.map((r) => supportCard(r, csrf)) : html`<p class="muted">None yet.</p>`}`,
+    );
+  });
+
+  for (const [action, done] of [["done", true], ["reopen", false]] as const) {
+    router.post(`/support/:id/${action}`, requireCsrf, async (req, res) => {
+      const id = String(req.params.id);
+      if (!UUID.test(id)) return notFound(req, res, "support request");
+      const changed = await setSupportResolved(services, id, done);
+      redirectWith(res, "/support", changed ? (done ? "support_done" : "support_reopened") : "support_unchanged");
+    });
+  }
 
   // --- Accounts -------------------------------------------------------------
 
@@ -501,4 +535,25 @@ async function notifyRequester(services: Services, requestId: string, approved: 
         : `Hi,\n\nThanks for asking. We couldn't add free credits to this account, but you can still buy credits any time:\n\n${account}\n`,
     })
     .catch((err: unknown) => log.warn({ err }, "request decision email not sent"));
+}
+
+const SOURCE: Record<SupportRow["source"], string> = { portal: "help form", mcp: "MCP", api: "REST API" };
+
+function supportCard(r: SupportRow, csrf: Html): Html {
+  const plan = r.plan === "none" ? "no plan" : `${PLANS[r.plan].name} plan`;
+  const reply = `mailto:${r.email}?subject=${encodeURIComponent("Re: your WhichSitesUse support request")}`;
+  return html`<div class="notice support${r.resolved_at ? " done" : ""}">
+    <p><a href="/admin/accounts/${r.account_id}"><b>${r.email}</b></a> <span class="muted">${fmtTime(r.created_at)}</span></p>
+    <p class="mono">${plan} · ${fmtNum(r.credits)} credits · ${SOURCE[r.source]}${r.client ? html` (${r.client})` : ""} · ${TOPIC_LABELS[r.topic]}${
+      r.status === "failed" ? html` · <span class="mark">email failed</span>` : ""
+    }</p>
+    <p class="message">${r.message}</p>
+    <div class="row">
+      <a class="button secondary" href="${reply}">reply</a>
+      <form method="post" action="/admin/support/${r.id}/${r.resolved_at ? "reopen" : "done"}">${csrf}<button${r.resolved_at ? html` class="secondary"` : ""}>${
+        r.resolved_at ? "reopen" : "mark done"
+      }</button></form>
+      ${r.resolved_at ? html`<span class="muted">done ${fmtTime(r.resolved_at)}</span>` : ""}
+    </div>
+  </div>`;
 }

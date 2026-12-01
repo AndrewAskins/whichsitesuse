@@ -59,6 +59,19 @@ describe.skipIf(!TEST_DATABASE_URL)("sign-up and the free grant", () => {
     expect(page).toContain('value="topup"');
   });
 
+  it("folds the plans into one quiet row once the account has a plan", async () => {
+    const { b } = await signUp("subscriber@acme-agency.com");
+    await t.db.query(
+      `UPDATE accounts SET plan = 'growth', plan_status = 'active', stripe_subscription_id = 'sub_quiet', stripe_customer_id = 'cus_quiet'
+        WHERE email = 'subscriber@acme-agency.com'`,
+    );
+    const page = await (await b.get("/account")).text();
+    expect(page).toContain('<details class="buy quiet"><summary>change plan or top up</summary>');
+    expect(page).not.toContain('class="primary"');
+    expect(page).not.toContain('id="buy-title"');
+    expect(page.match(/<button class="secondary">switch<\/button>/g)).toHaveLength(3);
+  });
+
   it("doesn't credit an account until the link is clicked", async () => {
     const b = new Browser(base);
     await b.post("/signup", { email: "later@acme.com" });

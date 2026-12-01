@@ -121,13 +121,14 @@ ${ledger.length
   return router;
 }
 
-/** Plans and top-ups, placed right under the balance so buying is the first thing after it. */
+/**
+ * Plans and top-ups, right under the balance. Accounts without a plan get a prominent panel;
+ * subscribers get the same options folded into one quiet row they can open.
+ */
 function buyPanel(account: Account, csrf: string): Html {
   const subscribed = Boolean(account.stripe_subscription_id) && account.plan !== "none";
-  return html`<section class="buy" aria-labelledby="buy-title">
-<h2 id="buy-title">Get more <span class="mark">credits</span></h2>
-<p class="muted">Plans add credits every month, top-ups are a one-off that lasts ${TOPUP.validMonths} months, and either one lifts the free-tier limits.</p>
-<div class="plans">${Object.values(PLANS).map((p) => {
+  const button = subscribed ? html`<button class="secondary">switch</button>` : html`<button class="primary">subscribe</button>`;
+  const options = html`<div class="plans">${Object.values(PLANS).map((p) => {
     const current = account.plan === p.id;
     return html`<div class="plan${current ? " current" : ""}">
   <span class="label">${p.name}</span>
@@ -136,17 +137,25 @@ function buyPanel(account: Account, csrf: string): Html {
   <span class="credits muted">${formatUsd(Math.round((p.priceCents / p.monthlyCredits) * 1000))} per 1,000</span>
   ${current
     ? html`<span class="label">current plan</span>`
-    : html`<form method="post" action="/account/buy">${csrfField(csrf)}<input type="hidden" name="item" value="${p.id}"><button class="primary">${subscribed ? "switch" : "subscribe"}</button></form>`}
+    : html`<form method="post" action="/account/buy">${csrfField(csrf)}<input type="hidden" name="item" value="${p.id}">${button}</form>`}
 </div>`;
   })}</div>
 <form method="post" action="/account/buy" class="row topup">${csrfField(csrf)}<input type="hidden" name="item" value="topup">
-  <div><label for="units" class="label">Or top up (${formatUsd(TOPUP.priceCentsPerUnit)} per ${fmtNum(TOPUP.creditsPerUnit)} credits)</label>
+  <div><label for="units" class="label">${subscribed ? "Top up" : "Or top up"} (${formatUsd(TOPUP.priceCentsPerUnit)} per ${fmtNum(TOPUP.creditsPerUnit)} credits, lasts ${TOPUP.validMonths} months)</label>
   <select id="units" name="units">${[1, 2, 5, 10, 25].map((u) => html`<option value="${u}">${fmtNum(u * TOPUP.creditsPerUnit)} credits, ${formatUsd(u * TOPUP.priceCentsPerUnit)}</option>`)}</select></div>
   <button class="secondary">buy top-up</button>
 </form>
 ${subscribed || account.stripe_customer_id
     ? html`<p><a href="/account/billing">${subscribed ? "Change or cancel your plan, invoices and payment details" : "Invoices and payment details"}</a></p>`
-    : ""}
+    : ""}`;
+
+  if (subscribed) {
+    return html`<details class="buy quiet"><summary>change plan or top up</summary>${options}</details>`;
+  }
+  return html`<section class="buy" aria-labelledby="buy-title">
+<h2 id="buy-title">Get more <span class="mark">credits</span></h2>
+<p class="muted">Plans add credits every month, top-ups are a one-off that lasts ${TOPUP.validMonths} months, and either one lifts the free-tier limits.</p>
+${options}
 </section>`;
 }
 

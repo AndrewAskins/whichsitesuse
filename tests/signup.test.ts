@@ -154,6 +154,17 @@ describe.skipIf(!TEST_DATABASE_URL)("sign-up and the free grant", () => {
     expect((await accountFor("ana@acme-agency.com"))!.is_admin).toBe(false);
   });
 
+  it("makes an account an admin at its next sign-in once ADMIN_EMAILS lists it", async () => {
+    await signUp("andrew@whichsitesuse.com");
+    await t.db.query("UPDATE accounts SET is_admin = false WHERE email = 'andrew@whichsitesuse.com'");
+    const b = new Browser(base);
+    await b.post("/login", { email: "andrew@whichsitesuse.com" });
+    const path = new URL(t.mailer.sent.at(-1)!.text.match(/(http\S+\/auth\/\S+)/)![1]!).pathname;
+    await b.post(path, {}, path);
+    expect((await accountFor("andrew@whichsitesuse.com"))!.is_admin).toBe(true);
+    expect((await b.get("/admin")).status).toBe(200);
+  });
+
   it("signs in known emails and signs up new ones from the same form, with the same answer", async () => {
     const known = await new Browser(base).post("/login", { email: "ana@acme-agency.com" });
     const fresh = await new Browser(base).post("/login", { email: "newcomer@acme.com" });

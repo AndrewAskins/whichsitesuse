@@ -152,8 +152,13 @@ ${turnstileWidget}
     let account = await services.accounts.byId(used.accountId);
     if (!account) return res.status(400).send(page({ title: "Link expired", body: expiredLink() }));
     let welcome = "";
+    const listedAdmin = adminEmails(config).has(account.email.toLowerCase());
+    if (account.email_verified_at && listedAdmin && !account.is_admin) {
+      // ADMIN_EMAILS can gain an address after its account was verified; the next sign-in makes it an admin.
+      account = await services.accounts.markVerified(account.id, true);
+    }
     if (!account.email_verified_at) {
-      account = await services.accounts.markVerified(account.id, adminEmails(config).has(account.email.toLowerCase()));
+      account = await services.accounts.markVerified(account.id, listedAdmin);
       try {
         const decision = await decideFreeGrant(services, account);
         welcome = decision.status === "granted" ? "granted" : "withheld";

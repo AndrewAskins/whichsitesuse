@@ -10,6 +10,7 @@ import { wwwAuthenticate } from "../web/oauth.js";
 import { parseInput, toOperationError } from "./rest.js";
 import { surfaceFor, type Surface } from "./surface.js";
 import { APPS_EXTENSIONS, RESULTS_VIEW_URI, VIEW_MIME_TYPE, resultsViewHtml, viewResourceMeta, viewToolMeta } from "./views.js";
+import { SITE_ORIGIN } from "../seo/config.js";
 
 const INSTRUCTIONS_START =
   "WhichSitesUse answers two questions: which sites use a technology, and what a domain runs. " +
@@ -32,6 +33,15 @@ export const MCP_INSTRUCTIONS_NO_COMMERCE =
   "If the credits run out, tell the person: the account owner adds credits on their WhichSitesUse account. " +
   INSTRUCTIONS_SUPPORT;
 
+/**
+ * The app icon, so a host can show it beside the connector (MCP serverInfo icons). The PNG is the same
+ * file the ChatGPT plugin package uses; the SVG is the site's favicon.
+ */
+export const MCP_ICONS = [
+  { src: `${SITE_ORIGIN}/assets/app-icon-512.png`, mimeType: "image/png", sizes: ["512x512"] },
+  { src: `${SITE_ORIGIN}/assets/favicon.svg`, mimeType: "image/svg+xml", sizes: ["any"] },
+];
+
 export function buildMcpServer(
   operations: Operation<z.ZodRawShape, unknown>[],
   deps: GateDeps,
@@ -41,7 +51,7 @@ export function buildMcpServer(
 ): McpServer {
   const noCommerce = surface === "chatgpt";
   const server = new McpServer(
-    { name: "whichsitesuse", title: "WhichSitesUse", version },
+    { name: "whichsitesuse", title: "WhichSitesUse", version, icons: MCP_ICONS },
     {
       instructions: noCommerce ? MCP_INSTRUCTIONS_NO_COMMERCE : MCP_INSTRUCTIONS,
       // MCP Apps: this server has views. Hosts that can't draw one just read the result.

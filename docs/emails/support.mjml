@@ -3,11 +3,11 @@
     <mj-font name="Geist" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;600&amp;display=swap" />
     <mj-attributes>
       <mj-all font-family="Geist, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" />
-      <mj-text font-size="15px" line-height="1.6" color="#1b1d21" padding="0 0 14px 0" />
+      <mj-text font-size="15px" line-height="1.6" color="#1b1d21" padding="0 0 6px 0" />
+      <mj-class name="label" font-size="12px" font-weight="600" color="#5c626a" text-transform="uppercase" letter-spacing="0.06em" padding="18px 0 8px 0" />
+      <mj-class name="row" font-size="14px" line-height="1.5" padding="0 0 4px 0" />
     </mj-attributes>
-    <!-- Keeps the message's line breaks: the text arrives as plain text with newlines. -->
-    <mj-style inline="inline">.pre { white-space: pre-wrap; }</mj-style>
-    <mj-preview>{DATA_VARIABLE:subject}</mj-preview>
+    <mj-preview>{DATA_VARIABLE:summary}</mj-preview>
   </mj-head>
   <mj-body background-color="#f5f6f7" width="560px">
     <mj-section padding="32px 16px 12px 16px">
@@ -15,9 +15,28 @@
         <mj-text font-size="17px" font-weight="600" padding="0">WhichSitesUse support</mj-text>
       </mj-column>
     </mj-section>
-    <mj-section background-color="#fbfbfc" border="1px solid #e1e4e8" border-radius="8px" padding="28px 28px 14px 28px">
+    <mj-section background-color="#fbfbfc" border="1px solid #e1e4e8" border-radius="8px" padding="24px 28px 22px 28px">
       <mj-column>
-        <mj-text css-class="pre">{DATA_VARIABLE:text}</mj-text>
+        <mj-text font-size="18px" font-weight="600" padding="0 0 4px 0">{DATA_VARIABLE:email}</mj-text>
+        <mj-text font-size="14px" color="#5c626a" padding="0 0 4px 0">{DATA_VARIABLE:summary}</mj-text>
+
+        <mj-text mj-class="label">Message</mj-text>
+        <loops-array variable="message" variable-type="DATA_VARIABLE">
+          <mj-text padding="0 0 10px 0">{DATA_VARIABLE:message[].line}</mj-text>
+        </loops-array>
+
+        <mj-divider border-width="1px" border-color="#e1e4e8" padding="10px 0 0 0" />
+        <mj-text mj-class="label">Account</mj-text>
+        <loops-array variable="details" variable-type="DATA_VARIABLE">
+          <mj-text mj-class="row"><span style="color:#5c626a">{DATA_VARIABLE:details[].label}:</span> {DATA_VARIABLE:details[].value}</mj-text>
+        </loops-array>
+
+        <mj-text mj-class="label">Errors in the last 7 days</mj-text>
+        <loops-array variable="errors" variable-type="DATA_VARIABLE">
+          <mj-text mj-class="row" font-family="'JetBrains Mono', Menlo, Consolas, monospace" font-size="13px">{DATA_VARIABLE:errors[].line}</mj-text>
+        </loops-array>
+
+        <mj-text font-size="12px" color="#5c626a" padding="18px 0 0 0">Request {DATA_VARIABLE:requestId}</mj-text>
       </mj-column>
     </mj-section>
     <mj-section padding="12px 16px 32px 16px">

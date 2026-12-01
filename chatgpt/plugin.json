@@ -2,16 +2,29 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "whichsitesuse",
   "version": "1.0.0",
-  "description": "Find the sites that use a technology, and see what any site runs, from HTTP Archive's monthly crawl.",
-  "author": { "name": "Disco Shrimp Company, LLC", "email": "andrew@discoshrimp.lol", "url": "https://whichsitesuse.com/" },
+  "description": "Look up what any website is built with, or list the sites that use a technology, from HTTP Archive's monthly crawl.",
+  "author": {
+    "name": "Disco Shrimp Company, LLC",
+    "email": "andrew@discoshrimp.lol",
+    "url": "https://whichsitesuse.com/"
+  },
   "homepage": "https://whichsitesuse.com/",
-  "keywords": ["technographics", "tech stack", "lead lists", "core web vitals", "builtwith alternative"],
+  "keywords": [
+    "tech stack lookup",
+    "what is this website built with",
+    "what cms is this site",
+    "website technology checker",
+    "technographics",
+    "lead lists",
+    "sites using shopify",
+    "builtwith alternative"
+  ],
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "WhichSitesUse",
-        "shortDescription": "Find sites by their tech stack",
-        "longDescription": "Ask ChatGPT which sites run a technology and get the actual list. \"Shopify stores in the top 100k that use Klaviyo\" or \"WordPress sites failing Core Web Vitals on mobile\" come back as domains with their popularity rank and Core Web Vitals, in a table you can scan in the chat. You can also ask how many sites match before pulling the list.\n\nIt works the other way too. Give it a domain and you get that site's full stack grouped by category, with versions where they were detected.\n\nThe data is HTTP Archive's monthly crawl of the web, with technologies detected by its open-source Wappalyzer fork and Core Web Vitals from the Chrome UX Report. Every answer says which month's crawl it came from.\n\nYou'll need a WhichSitesUse account. ChatGPT asks you to sign in the first time you use it.",
+        "shortDescription": "Tech stack lookup and lists of sites by technology",
+        "longDescription": "Find out what any website is built with, or get a list of the sites that use a technology. Ask which CMS or ecommerce platform a site runs on and you get its whole tech stack, grouped by category, with versions where they were detected. Ask for \"Shopify stores in the top 100k that use Klaviyo\" or \"WordPress sites failing Core Web Vitals on mobile\" and the domains come back in a table with their popularity rank and Core Web Vitals, which makes a decent starting lead list. You can check how many sites match before you pull the list.\n\nThe data is HTTP Archive's monthly crawl of millions of sites. Technologies are detected by its open-source Wappalyzer fork, and Core Web Vitals come from the Chrome UX Report. Every answer says which month's crawl it used.\n\nYou'll need a WhichSitesUse account, and ChatGPT asks you to sign in the first time you use it.",
         "developerName": "Disco Shrimp Company, LLC",
         "category": "Business",
         "websiteURL": "https://whichsitesuse.com/",
@@ -19,9 +32,9 @@
         "privacyPolicyURL": "https://whichsitesuse.com/privacy/",
         "termsOfServiceURL": "https://whichsitesuse.com/terms/",
         "defaultPrompt": [
-          "Which Shopify stores in the top 100k use Klaviyo?",
-          "What tech stack does allbirds.com run?",
-          "How many WordPress sites fail Core Web Vitals on mobile?"
+          "What is allbirds.com built with?",
+          "Find Shopify stores in the top 100k that use Klaviyo",
+          "Which CMS does nytimes.com use?"
         ],
         "brandColor": "#0B0B0B",
         "brandColorDark": "#F2D04B",
@@ -34,38 +47,59 @@
             {
               "description": "Resolves a technology name to its canonical slug.",
               "prompt": "Use WhichSitesUse to find the technology slug for Shopify Plus.",
-              "tools_triggered": ["find_technologies"],
+              "tools_triggered": [
+                "find_technologies"
+              ],
               "expected_behavior": "Calls find_technologies with q \"Shopify Plus\" and answers that it is listed as Shopify (slug shopify), with how many sites use it. Free."
             },
             {
               "description": "Counts the sites that use two technologies together, by popularity rank.",
               "prompt": "How many sites use both Shopify and Klaviyo?",
-              "tools_triggered": ["find_technologies", "count_sites"],
+              "tools_triggered": [
+                "find_technologies",
+                "count_sites"
+              ],
               "expected_behavior": "Resolves both names, then calls count_sites with technologies [\"shopify\",\"klaviyo\"]. A card shows the total and a bar per rank band; the reply gives the total. Free."
             },
             {
               "description": "Lists sites that use two technologies, best-ranked first.",
               "prompt": "List 10 Shopify stores in the top 50k that use Klaviyo.",
-              "tools_triggered": ["find_technologies", "search_sites"],
+              "tools_triggered": [
+                "find_technologies",
+                "search_sites"
+              ],
               "expected_behavior": "Calls search_sites with technologies [\"shopify\",\"klaviyo\"], max_rank 50000 and limit 10. A card shows a table of 10 domains with rank and Core Web Vitals; it costs 10 credits."
             },
             {
               "description": "Looks up one domain's technology stack.",
               "prompt": "What tech stack does allbirds.com run?",
-              "tools_triggered": ["lookup_domain"],
+              "tools_triggered": [
+                "lookup_domain"
+              ],
               "expected_behavior": "Calls lookup_domain with domain allbirds.com. A card shows the stack grouped by category (Shopify under CMS, analytics and payment tools) and Core Web Vitals for mobile and desktop. Costs 2 credits."
             },
             {
               "description": "Shows the signed-in account's credit balance.",
               "prompt": "How many WhichSitesUse credits do I have left?",
-              "tools_triggered": ["get_balance"],
+              "tools_triggered": [
+                "get_balance"
+              ],
               "expected_behavior": "Calls get_balance and reports the credits left and the plan. No prices or purchase links. Free."
             }
           ],
           "negative": [
-            { "description": "Unrelated question: no WhichSitesUse tool should run.", "prompt": "What's the weather in Paris tomorrow?" },
-            { "description": "General coding help: no WhichSitesUse tool should run.", "prompt": "Write a Python function that reverses a string." },
-            { "description": "Building a store isn't something WhichSitesUse does.", "prompt": "Set up a new Shopify store for my candle business." }
+            {
+              "description": "Unrelated question: no WhichSitesUse tool should run.",
+              "prompt": "What's the weather in Paris tomorrow?"
+            },
+            {
+              "description": "General coding help: no WhichSitesUse tool should run.",
+              "prompt": "Write a Python function that reverses a string."
+            },
+            {
+              "description": "Building a store isn't something WhichSitesUse does.",
+              "prompt": "Set up a new Shopify store for my candle business."
+            }
           ]
         },
         "commerce": false

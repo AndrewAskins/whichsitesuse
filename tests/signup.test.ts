@@ -138,6 +138,17 @@ describe.skipIf(!TEST_DATABASE_URL)("sign-up and the free grant", () => {
     expect(stranger.status).toBe(200);
     expect(t.mailer.sent.map((m) => m.to)).toEqual(["ana@acme-agency.com"]);
     expect(t.mailer.sent[0]!.subject).toMatch(/sign-in/);
+    // Strangers can't tell from the page, but it points them to sign-up in case they never made an account.
+    const page = await stranger.text();
+    expect(page).toContain('href="/signup"');
+    expect(page).toBe((await known.text()).replace("ana@acme-agency.com", "nobody@acme.com"));
+  });
+
+  it("shows the brand logo, with the hat, and links it to the marketing site", async () => {
+    const page = await (await new Browser(base).get("/login")).text();
+    expect(page).toContain('href="https://whichsitesuse.com/" aria-label="WhichSitesUse home"');
+    expect(page).toContain("https://whichsitesuse.com/assets/whichsitesuse-logo-light.svg");
+    expect(page).toContain("https://whichsitesuse.com/assets/whichsitesuse-logo-dark.svg");
   });
 
   it("rejects forms without the CSRF token", async () => {

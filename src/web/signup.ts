@@ -70,8 +70,8 @@ ${turnstileWidget}
       page({
         title: "Check your inbox",
         body: html`<h1>Check your <span class="mark">inbox</span></h1>
-<p>If <b>${email}</b> can sign in, a link is on its way. It works once.</p>
-<p class="muted">Nothing after a few minutes? Check spam, or <a href="/login">send another</a>.</p>`,
+<p>If there's a WhichSitesUse account for <b>${email}</b>, a sign-in link is on its way. It works once.</p>
+<p class="muted">Nothing after a few minutes? Check spam. If you haven't made an account with this email yet, <a href="/signup">sign up</a> instead.</p>`,
       }),
     );
 

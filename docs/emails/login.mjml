@@ -1,0 +1,30 @@
+<mjml>
+  <mj-head>
+    <mj-font name="Geist" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;600&amp;display=swap" />
+    <mj-attributes>
+      <mj-all font-family="Geist, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" />
+      <mj-text font-size="15px" line-height="1.6" color="#1b1d21" padding="0 0 14px 0" />
+    </mj-attributes>
+    <mj-preview>Tap the button to sign in.</mj-preview>
+  </mj-head>
+  <mj-body background-color="#f5f6f7" width="560px">
+    <mj-section padding="32px 16px 12px 16px">
+      <mj-column>
+        <mj-text font-size="17px" font-weight="600" padding="0">WhichSitesUse</mj-text>
+      </mj-column>
+    </mj-section>
+    <mj-section background-color="#fbfbfc" border="1px solid #e1e4e8" border-radius="8px" padding="28px 28px 14px 28px">
+      <mj-column>
+        <mj-text>Hi,</mj-text>
+        <mj-text>Here's your link to sign in to WhichSitesUse.</mj-text>
+        <mj-button href="{DATA_VARIABLE:link}" background-color="#ffe14d" color="#1b1d21" font-size="15px" font-weight="600" border-radius="6px" inner-padding="12px 22px" align="left" padding="6px 0 20px 0">Sign in</mj-button>
+        <mj-text font-size="13px" color="#5c626a">It works once and expires in 30 minutes. If you didn't ask for it, ignore this email and your account stays as it was.</mj-text>
+      </mj-column>
+    </mj-section>
+    <mj-section padding="12px 16px 32px 16px">
+      <mj-column>
+        <mj-text font-size="12px" color="#5c626a" padding="0">WhichSitesUse, whichsitesuse.com</mj-text>
+      </mj-column>
+    </mj-section>
+  </mj-body>
+</mjml>

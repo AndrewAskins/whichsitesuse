@@ -39,6 +39,8 @@ export const buyCredits: Operation<typeof input.shape, CheckoutResult> = {
     "once payment clears. Free to call; nothing is charged until the human pays.",
   rest: { method: "post", path: "/checkout" },
   pricing: "account",
+  // Selling credits isn't allowed inside ChatGPT, so it has no buy_credits.
+  noCommerce: "hide",
   input,
   async run({ item, units }, ctx) {
     if (!ctx.caller) throw new OperationError("unauthorized", "buy_credits needs an API key.");

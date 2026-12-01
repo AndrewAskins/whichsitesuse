@@ -2,37 +2,75 @@ import type { Request, Response } from "express";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import type { z } from "zod";
+import { withoutCheckout } from "../operations/billing.js";
+import type { Envelope } from "../operations/envelope.js";
 import type { Operation } from "../operations/types.js";
 import { credentialFrom, runOperation, type CallInfo, type GateDeps } from "./gate.js";
 import { wwwAuthenticate } from "../web/oauth.js";
 import { parseInput, toOperationError } from "./rest.js";
+import { surfaceFor, type Surface } from "./surface.js";
+import { APPS_EXTENSIONS, RESULTS_VIEW_URI, VIEW_MIME_TYPE, resultsViewHtml, viewResourceMeta, viewToolMeta } from "./views.js";
 
-export const MCP_INSTRUCTIONS =
+const INSTRUCTIONS_START =
   "WhichSitesUse answers two questions: which sites use a technology, and what a domain runs. " +
   "Start with find_technologies to get canonical slugs. count_sites is free and shows what a full " +
   "list would cost before you spend anything; pass max_credits on paid calls to cap spend. " +
-  "Every response includes the crawl date, credits used and left, and an attribution line to keep. " +
-  "Sign in with OAuth or send an API key as a Bearer token. When credits run out, call buy_credits and give the " +
-  "person you're working for the checkout link: a human pays, and the credits show on the next get_balance. " +
+  "Every response includes the crawl date, credits used and left, and an attribution line to keep. ";
+const INSTRUCTIONS_SUPPORT =
   "If the person needs help you can't give from the docs (billing, their account, a wrong result, a bug), call " +
   "contact_support with their message once they agree; support replies to their account email.";
+
+export const MCP_INSTRUCTIONS =
+  INSTRUCTIONS_START +
+  "Sign in with OAuth or send an API key as a Bearer token. When credits run out, call buy_credits and give the " +
+  "person you're working for the checkout link: a human pays, and the credits show on the next get_balance. " +
+  INSTRUCTIONS_SUPPORT;
+
+/** Inside ChatGPT nothing is sold (see surface.ts): running out of credits is something to tell the person, not to fix. */
+export const MCP_INSTRUCTIONS_NO_COMMERCE =
+  INSTRUCTIONS_START +
+  "If the credits run out, tell the person: the account owner adds credits on their WhichSitesUse account. " +
+  INSTRUCTIONS_SUPPORT;
 
 export function buildMcpServer(
   operations: Operation<z.ZodRawShape, unknown>[],
   deps: GateDeps,
   call: CallInfo,
   version: string,
+  surface: Surface = "default",
 ): McpServer {
+  const noCommerce = surface === "chatgpt";
   const server = new McpServer(
     { name: "whichsitesuse", title: "WhichSitesUse", version },
-    { instructions: MCP_INSTRUCTIONS },
+    {
+      instructions: noCommerce ? MCP_INSTRUCTIONS_NO_COMMERCE : MCP_INSTRUCTIONS,
+      // MCP Apps: this server has views. Hosts that can't draw one just read the result.
+      capabilities: { extensions: APPS_EXTENSIONS },
+    },
   );
+
+  server.registerResource(
+    "results-view",
+    RESULTS_VIEW_URI,
+    {
+      title: "WhichSitesUse results",
+      description: "A card for lookup_domain, search_sites and count_sites results.",
+      mimeType: VIEW_MIME_TYPE,
+      _meta: viewResourceMeta(surface),
+    },
+    async () => ({
+      contents: [{ uri: RESULTS_VIEW_URI, mimeType: VIEW_MIME_TYPE, text: resultsViewHtml(), _meta: viewResourceMeta(surface) }],
+    }),
+  );
+
   for (const op of operations) {
+    const variant = noCommerce ? op.noCommerce : undefined;
+    if (variant === "hide") continue;
     server.registerTool(
       op.name,
       {
         title: op.title,
-        description: op.description,
+        description: variant?.description ?? op.description,
         inputSchema: op.input.shape,
         // Directories check these. No tool deletes or overwrites anything: buy_credits only
         // makes a checkout link that a human opens and pays, and contact_support sends one message.
@@ -44,16 +82,19 @@ export function buildMcpServer(
           idempotentHint: op.rest.method === "get",
           openWorldHint: false,
         },
+        ...(op.view ? { _meta: viewToolMeta(op.view.invoking, op.view.invoked) } : {}),
       },
       async (args: unknown) => {
         try {
-          const body = await runOperation(op, parseInput(op, args), call, deps);
+          let body = await runOperation(op, parseInput(op, args), call, deps);
+          if (variant?.data) body = { ...body, data: variant.data(body.data) } as Envelope<unknown>;
           return {
             content: [{ type: "text" as const, text: JSON.stringify(body) }],
             structuredContent: body as unknown as Record<string, unknown>,
           };
         } catch (err) {
-          const opErr = toOperationError(err, op.name);
+          let opErr = toOperationError(err, op.name);
+          if (noCommerce) opErr = withoutCheckout(opErr);
           return { isError: true, content: [{ type: "text" as const, text: JSON.stringify(opErr.toJSON()) }] };
         }
       },
@@ -92,7 +133,8 @@ export function mcpHandler(
       }
       call.caller = found;
     }
-    const server = buildMcpServer(operations, deps, call, version);
+    const surface = await surfaceFor(deps.services, call.caller);
+    const server = buildMcpServer(operations, deps, call, version, surface);
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true,

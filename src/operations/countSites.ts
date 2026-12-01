@@ -27,6 +27,7 @@ export const countSites: Operation<typeof input.shape, SiteCount> = {
     "Free: call this before search_sites to size and price a list, then narrow the filter or cap spend " +
     "with max_credits. Takes the same filters as search_sites.",
   rest: { method: "get", path: "/counts" },
+  view: { invoking: "Counting sites…", invoked: "Sites counted" },
   input,
   async run(args, ctx) {
     const snapshot = requireSnapshot(ctx);

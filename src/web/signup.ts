@@ -6,6 +6,7 @@ import { parseEmail } from "../auth/email.js";
 import { emailDomainStatus } from "../auth/emailLists.js";
 import { decideFreeGrant } from "../auth/freeGrant.js";
 import { consumeMagicLink, magicLinkValid, sendMagicLink } from "../auth/magicLinks.js";
+import { checkReviewLogin, reviewLoginEnabled } from "../auth/reviewLogin.js";
 import { hmac } from "../auth/tokens.js";
 import { turnstileEnabled, verifyTurnstile } from "../auth/turnstile.js";
 import { FREE_GRANT } from "../billing/plans.js";
@@ -18,6 +19,8 @@ import { endSession, locals, requireAccount, requireCsrf, startSession } from ".
 
 /** Sign-up and sign-in emails per IP per hour, so the forms can't be used to spam inboxes. */
 const EMAILS_PER_IP_PER_HOUR = 10;
+/** Review-password tries per IP per hour, so the password can't be guessed. */
+const REVIEW_TRIES_PER_IP_PER_HOUR = 10;
 
 /**
  * A rough browser fingerprint, hashed in the browser. It only needs to be
@@ -66,7 +69,8 @@ ${Object.entries(attributionFields(opts.attribution ?? {})).map(([k, v]) => html
 <label for="email" class="label">Email</label>
 <input id="email" name="email" type="email" required autocomplete="email" value="${opts.email ?? ""}" placeholder="you@company.com">
 ${turnstileWidget}
-<button>email me a link</button></form>${FINGERPRINT_SCRIPT}`,
+<button>email me a link</button></form>${FINGERPRINT_SCRIPT}
+${reviewLoginEnabled(config) ? html`<p class="muted">Reviewing WhichSitesUse for an app directory? <a href="${withNext("/login/review", opts.next ?? "")}">Sign in to the review account with its password</a>.</p>` : html``}`,
       }),
     );
 
@@ -181,6 +185,58 @@ ${turnstileWidget}
     // Someone connecting an app (OAuth) goes straight back to it.
     const next = safeNext(req.query.next);
     res.redirect(303, next ?? (welcome ? `/account?welcome=${welcome}` : "/account"));
+  });
+
+  // The review account's password sign-in (see auth/reviewLogin.ts). Off unless both env vars are set.
+  const reviewLimiter = new RateLimiter(3600_000);
+  const reviewPage = (res: Response, opts: { error?: string; email?: string; next: string }) =>
+    res.status(opts.error ? 400 : 200).send(
+      page({
+        title: "Review sign-in",
+        body: html`<h1>Review <span class="mark">sign-in</span></h1>
+<p>For app directory reviewers. This works for the review account only; everyone else signs in with an email link.</p>
+${notice(opts.error)}
+<form method="post" action="/login/review">${csrfField(locals(res).csrf)}<input type="hidden" name="next" value="${opts.next}">
+<label for="email" class="label">Email</label>
+<input id="email" name="email" type="email" required autocomplete="username" value="${opts.email ?? ""}">
+<label for="password" class="label">Password</label>
+<input id="password" name="password" type="password" required autocomplete="current-password">
+<button>sign in</button></form>`,
+      }),
+    );
+  router.get("/login/review", (req, res) => {
+    if (!reviewLoginEnabled(config)) return res.redirect(303, "/login");
+    const next = safeNext(req.query.next) ?? "";
+    if (locals(res).account) return res.redirect(303, next || "/account");
+    reviewPage(res, { next });
+  });
+  router.post("/login/review", requireCsrf, async (req, res) => {
+    if (!reviewLoginEnabled(config)) return res.redirect(303, "/login");
+    const next = safeNext(req.body.next) ?? "";
+    const email = String(req.body.email ?? "");
+    if (reviewLimiter.hit(`review:${req.ip}`, REVIEW_TRIES_PER_IP_PER_HOUR) > 0) {
+      return reviewPage(res, { error: "Too many tries from this network. Try again in an hour.", email, next });
+    }
+    const normalized = checkReviewLogin(config, email, String(req.body.password ?? ""));
+    if (!normalized) {
+      log.warn({ ip: req.ip }, "review sign-in refused");
+      return reviewPage(res, { error: "That email and password don't match the review account.", email, next });
+    }
+    // The password proves this is the review account, so the first sign-in makes it (verified, with no
+    // free grant: an admin gives it credits). Its inbox may not exist, so it never waits on a magic link.
+    let account = await services.accounts.byNormalizedEmail(normalized);
+    if (!account) {
+      const parsed = parseEmail(config.REVIEW_LOGIN_EMAIL!)!;
+      try {
+        account = await services.accounts.create({ ...parsed, ip: req.ip ?? null });
+      } catch (err) {
+        if (!isUniqueViolation(err)) throw err;
+        account = (await services.accounts.byNormalizedEmail(normalized))!;
+      }
+    }
+    if (!account.email_verified_at) account = await services.accounts.markVerified(account.id, false);
+    await startSession(services, res, account.id);
+    res.redirect(303, next || "/account");
   });
 
   router.post("/logout", async (req, res) => {

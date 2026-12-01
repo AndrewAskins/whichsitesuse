@@ -2,6 +2,7 @@ import { z } from "zod";
 import { checkoutLink, planFor, unitsFor } from "../billing/checkoutLinks.js";
 import { CREDIT_COSTS, PLANS, TOPUP, formatUsd, itemLabel, itemPriceCents } from "../billing/plans.js";
 import type { Config } from "../config.js";
+import { SITE_ORIGIN } from "../seo/config.js";
 import { OperationError } from "./types.js";
 
 export { CREDIT_COSTS };
@@ -54,6 +55,20 @@ export function insufficientCredits(
     details.next_step = "A human opens a checkout_url and pays; the credits appear on the next get_balance.";
   }
   return new OperationError("insufficient_credits", message, details);
+}
+
+/**
+ * insufficient_credits for apps that don't allow selling (ChatGPT): the same numbers, with no checkout
+ * links, prices or plans, and a link to the docs page that explains credits instead.
+ */
+export function withoutCheckout(err: OperationError): OperationError {
+  if (err.code !== "insufficient_credits") return err;
+  const { options: _options, next_step: _next, ...details } = err.details;
+  if (details.reason !== "balance") return new OperationError(err.code, err.message, details);
+  const message =
+    `This call costs ${String(details.credits_needed)} credits and the balance is ${String(details.credits_available)}. ` +
+    `The account owner can add credits to their WhichSitesUse account; ${SITE_ORIGIN}/docs/credits/ explains how credits work.`;
+  return new OperationError(err.code, message, { ...details, about_credits_url: `${SITE_ORIGIN}/docs/credits/` });
 }
 
 export const PRICE_SUMMARY =

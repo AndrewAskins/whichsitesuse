@@ -59,6 +59,9 @@ REST takes lists as `technologies=shopify,klaviyo` or repeated params, and CWV a
   Unset, the page redirects to `/login`.
 - `OPENAI_APPS_CHALLENGE` is the domain-check token from OpenAI's plugin portal, served at
   `/.well-known/openai-apps-challenge`.
+- The listing (names, descriptions, starter prompts, review test cases) lives in `chatgpt/plugin.json`
+  and `chatgpt/mcp.json`. `npm run chatgpt:package` builds `dist/whichsitesuse-chatgpt.zip` for
+  platform.openai.com/plugins. The review account's login and the demo video go in the portal.
 
 ## Accounts, credits and billing
 

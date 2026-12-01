@@ -23,10 +23,10 @@
     "com.openai": {
       "interface": {
         "displayName": "WhichSitesUse",
-        "shortDescription": "Tech stack lookup and lists of sites by technology",
+        "shortDescription": "Website tech stack lookup",
         "longDescription": "Find out what any website is built with, or get a list of the sites that use a technology. Ask which CMS or ecommerce platform a site runs on and you get its whole tech stack, grouped by category, with versions where they were detected. Ask for \"Shopify stores in the top 100k that use Klaviyo\" or \"WordPress sites failing Core Web Vitals on mobile\" and the domains come back in a table with their popularity rank and Core Web Vitals, which makes a decent starting lead list. You can check how many sites match before you pull the list.\n\nThe data is HTTP Archive's monthly crawl of millions of sites. Technologies are detected by its open-source Wappalyzer fork, and Core Web Vitals come from the Chrome UX Report. Every answer says which month's crawl it used.\n\nYou'll need a WhichSitesUse account, and ChatGPT asks you to sign in the first time you use it.",
         "developerName": "Disco Shrimp Company, LLC",
-        "category": "Business",
+        "category": "Data & Analytics",
         "websiteURL": "https://whichsitesuse.com/",
         "supportURL": "https://api.whichsitesuse.com/help",
         "privacyPolicyURL": "https://whichsitesuse.com/privacy/",
@@ -47,43 +47,31 @@
             {
               "description": "Resolves a technology name to its canonical slug.",
               "prompt": "Use WhichSitesUse to find the technology slug for Shopify Plus.",
-              "tools_triggered": [
-                "find_technologies"
-              ],
+              "tools_triggered": "find_technologies",
               "expected_behavior": "Calls find_technologies with q \"Shopify Plus\" and answers that it is listed as Shopify (slug shopify), with how many sites use it. Free."
             },
             {
               "description": "Counts the sites that use two technologies together, by popularity rank.",
               "prompt": "How many sites use both Shopify and Klaviyo?",
-              "tools_triggered": [
-                "find_technologies",
-                "count_sites"
-              ],
+              "tools_triggered": "find_technologies, count_sites",
               "expected_behavior": "Resolves both names, then calls count_sites with technologies [\"shopify\",\"klaviyo\"]. A card shows the total and a bar per rank band; the reply gives the total. Free."
             },
             {
               "description": "Lists sites that use two technologies, best-ranked first.",
               "prompt": "List 10 Shopify stores in the top 50k that use Klaviyo.",
-              "tools_triggered": [
-                "find_technologies",
-                "search_sites"
-              ],
+              "tools_triggered": "find_technologies, search_sites",
               "expected_behavior": "Calls search_sites with technologies [\"shopify\",\"klaviyo\"], max_rank 50000 and limit 10. A card shows a table of 10 domains with rank and Core Web Vitals; it costs 10 credits."
             },
             {
               "description": "Looks up one domain's technology stack.",
               "prompt": "What tech stack does allbirds.com run?",
-              "tools_triggered": [
-                "lookup_domain"
-              ],
+              "tools_triggered": "lookup_domain",
               "expected_behavior": "Calls lookup_domain with domain allbirds.com. A card shows the stack grouped by category (Shopify under CMS, analytics and payment tools) and Core Web Vitals for mobile and desktop. Costs 2 credits."
             },
             {
               "description": "Shows the signed-in account's credit balance.",
               "prompt": "How many WhichSitesUse credits do I have left?",
-              "tools_triggered": [
-                "get_balance"
-              ],
+              "tools_triggered": "get_balance",
               "expected_behavior": "Calls get_balance and reports the credits left and the plan. No prices or purchase links. Free."
             }
           ],

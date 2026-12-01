@@ -26,6 +26,8 @@ export function hashReviewPassword(password: string, salt: Buffer): string {
  */
 export function checkReviewLogin(config: Config, email: string, password: string): string | null {
   if (!reviewLoginEnabled(config)) return null;
+  // An empty password never signs in, even if the stored hash was made from one by mistake.
+  if (password.length === 0) return null;
   const [, saltHex, hashHex] = config.REVIEW_LOGIN_PASSWORD_HASH!.split(":");
   const expected = Buffer.from(hashHex!, "hex");
   const actual = scryptSync(password, Buffer.from(saltHex!, "hex"), KEY_LENGTH);

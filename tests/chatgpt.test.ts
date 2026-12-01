@@ -56,6 +56,11 @@ describe("review account password", () => {
     expect(checkReviewLogin(testConfig(), "review@whichsitesuse.com", "correct horse battery")).toBeNull();
   });
 
+  it("never accepts an empty password, even when the hash was made from one", () => {
+    const empty = testConfig({ REVIEW_LOGIN_EMAIL: "review@whichsitesuse.com", REVIEW_LOGIN_PASSWORD_HASH: hashReviewPassword("", randomBytes(16)) });
+    expect(checkReviewLogin(empty, "review@whichsitesuse.com", "")).toBeNull();
+  });
+
   it("treats empty env vars as unset", () => {
     expect(() => testConfig({ REVIEW_LOGIN_EMAIL: "", REVIEW_LOGIN_PASSWORD_HASH: "", OPENAI_APPS_CHALLENGE: "" })).not.toThrow();
   });

@@ -31,6 +31,22 @@ const CODE_DOC = {
   token_endpoint_auth_method: "none",
 };
 
+// ChatGPT's document (read Dec 1, 2026): it prefers private_key_jwt but also supports none.
+const CHATGPT_ID = "https://chatgpt.com/oauth/client.json";
+const CHATGPT_DOC = {
+  client_id: CHATGPT_ID,
+  client_uri: "https://chatgpt.com/",
+  redirect_uris: ["https://chatgpt.com/connector_platform_oauth_redirect"],
+  token_endpoint_auth_method: "private_key_jwt",
+  token_endpoint_auth_methods_supported: ["none", "private_key_jwt"],
+  grant_types: ["authorization_code", "refresh_token", "urn:ietf:params:oauth:grant-type:jwt-bearer"],
+  response_types: ["code"],
+  client_name: "ChatGPT",
+  logo_uri: "https://persistent.oaistatic.com/sonic/misc/openai-logo.png",
+  token_endpoint_auth_signing_alg: "RS256",
+  jwks_uri: "https://chatgpt.com/oauth/jwks.json",
+};
+
 describe("client ID metadata documents", () => {
   it("only treats https URLs with a path as metadata client ids", () => {
     expect(isMetadataClientId(CLAUDE_ID)).toBe(true);
@@ -69,6 +85,9 @@ describe("client ID metadata documents", () => {
     expect(bad({ ...CLAUDE_DOC, client_id: "https://evil.example/doc" })).toThrow(/doesn't match/);
     expect(bad({ ...CLAUDE_DOC, redirect_uris: ["http://evil.example/cb"] })).toThrow(/redirect_uris/);
     expect(bad({ ...CLAUDE_DOC, token_endpoint_auth_method: "client_secret_basic" })).toThrow(/public clients/);
+    // A document that prefers another method but also supports none can connect as a public client.
+    expect(parseMetadataDocument(CHATGPT_ID, JSON.stringify(CHATGPT_DOC)).client_name).toBe("ChatGPT");
+    expect(bad({ ...CLAUDE_DOC, token_endpoint_auth_method: "private_key_jwt", token_endpoint_auth_methods_supported: ["private_key_jwt"] })).toThrow(/public clients/);
     expect(bad({ ...CLAUDE_DOC, client_secret: "x" })).toThrow(/secret/);
     expect(() => parseMetadataDocument(CLAUDE_ID, "<html>")).toThrow(/isn't JSON/);
   });
@@ -100,6 +119,7 @@ describe.skipIf(!TEST_DATABASE_URL)("OAuth with client metadata documents", () =
     };
     docs.set(CLAUDE_ID, { status: 200, cacheControl: "public, max-age=300", body: JSON.stringify(CLAUDE_DOC) });
     docs.set(CODE_ID, { status: 200, cacheControl: "public, max-age=300", body: JSON.stringify(CODE_DOC) });
+    docs.set(CHATGPT_ID, { status: 200, cacheControl: "public, max-age=300", body: JSON.stringify(CHATGPT_DOC) });
     ({ server, base } = await listen(createApp({ config: t.config, getSnapshot: () => null, services: t.services })));
   });
   afterAll(async () => {
@@ -175,6 +195,24 @@ describe.skipIf(!TEST_DATABASE_URL)("OAuth with client metadata documents", () =
     expect(refreshed.status).toBe(200);
     // Cached: one fetch covered consent, approval, token exchange and refresh.
     expect(fetched.filter((u) => u === CLAUDE_ID)).toHaveLength(1);
+  });
+
+  it("connects ChatGPT, whose document prefers private_key_jwt but supports none", async () => {
+    const { b } = await signedIn("chatgpt-cimd@acme.com");
+    const { verifier, challenge } = pkce();
+    const redirect = CHATGPT_DOC.redirect_uris[0]!;
+    const path = authorizePath(CHATGPT_ID, redirect, challenge);
+    expect(await (await b.get(path)).text()).toContain("<b>ChatGPT</b>, an app whose details are published at <b><code>chatgpt.com</code></b>");
+    const loc = await approve(b, path);
+    const tokens = await json(
+      await form("/oauth/token", { grant_type: "authorization_code", code: loc.searchParams.get("code")!, redirect_uri: redirect, client_id: CHATGPT_ID, code_verifier: verifier }),
+    );
+    expect(tokens.access_token).toMatch(/^wsu_oat_/);
+    // It connects as ChatGPT: nothing for sale.
+    const mcp = new Client({ name: "test", version: "0.0.0" });
+    await mcp.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`), { requestInit: { headers: { authorization: `Bearer ${tokens.access_token}` } } }));
+    expect((await mcp.listTools()).tools.map((x) => x.name)).not.toContain("buy_credits");
+    await mcp.close();
   });
 
   it("connects Claude Code on whatever loopback port it picked", async () => {

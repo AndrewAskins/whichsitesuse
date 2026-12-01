@@ -129,10 +129,15 @@ export function parseMetadataDocument(clientId: string, body: string): ClientMet
   if (!Array.isArray(uris) || uris.length === 0 || uris.length > 10 || !uris.every((u) => typeof u === "string" && validRedirectUri(u))) {
     throw new OAuthError("invalid_client", "The client metadata document needs 1 to 10 https, loopback http, or app-scheme redirect_uris.", 401);
   }
-  // A document can't carry a shared secret, and private_key_jwt isn't supported, so only public clients.
-  // ChatGPT leaves the method out, which means "none" here.
+  // A document can't carry a shared secret, and private_key_jwt isn't supported, so a metadata-document
+  // client is always public (PKCE, no client authentication). A document that prefers another method is
+  // still fine when it also lists "none" as one it supports: ChatGPT's says private_key_jwt and supports
+  // ["none", "private_key_jwt"], and uses none here because our metadata doesn't offer private_key_jwt.
   const method = doc.token_endpoint_auth_method;
-  if (method !== undefined && method !== "none") {
+  const supported = doc.token_endpoint_auth_methods_supported;
+  const canBePublic =
+    method === undefined || method === "none" || (Array.isArray(supported) && supported.includes("none"));
+  if (!canBePublic) {
     throw new OAuthError("invalid_client", "Only public clients (token_endpoint_auth_method none) can use a metadata document here.", 401);
   }
   if ("client_secret" in doc || "client_secret_expires_at" in doc) {

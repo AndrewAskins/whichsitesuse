@@ -1,5 +1,5 @@
 import { Router, type Response } from "express";
-import { isTrial, type ApiKey } from "../auth/accounts.js";
+import { isTrial, type Account, type ApiKey } from "../auth/accounts.js";
 import { currentGrant, type GrantDecision } from "../auth/freeGrant.js";
 import { PLANS, TOPUP, TRIAL_CAPS, formatUsd } from "../billing/plans.js";
 import type { Services } from "../services.js";
@@ -67,6 +67,8 @@ ${opts.newKey ? newKeyNotice(opts.newKey) : ""}
 ${grantNotice(grant)}
 ${isTrial(account) ? html`<p class="muted">Until your first purchase, calls return up to ${TRIAL_CAPS.maxResultsPerCall} results, ${TRIAL_CAPS.callsPerMinute} calls a minute, with no CSV export.</p>` : ""}
 
+${buyPanel(account, csrf)}
+
 <h2>API keys</h2>
 <p>Use a key with the MCP server at <code>${base}/mcp</code> or the REST API at <code>${base}/v1</code>, sent as <code>Authorization: Bearer &lt;key&gt;</code>. A monthly cap stops a key (and any agent using it) from spending more than you allow.</p>
 ${keys.length ? keysTable(keys, used, csrf) : html`<p class="muted">No keys yet.</p>`}
@@ -75,23 +77,6 @@ ${keys.length ? keysTable(keys, used, csrf) : html`<p class="muted">No keys yet.
   <div><label for="cap" class="label">Monthly cap (optional)</label><input id="cap" name="cap" type="number" min="0" placeholder="no cap"></div>
   <button>create key</button>
 </form>
-
-<h2>Buy credits</h2>
-${account.stripe_subscription_id && account.plan !== "none" ? html`<p><a class="button secondary" href="/account/billing">change or cancel plan</a></p>` : ""}
-<table><tr><th>Plan</th><th>Price</th><th>Credits a month</th><th></th></tr>
-${Object.values(PLANS).map(
-  (p) => html`<tr><td>${p.name}</td><td>${formatUsd(p.priceCents)}/mo</td><td>${fmtNum(p.monthlyCredits)}</td><td>${
-    account.plan === p.id
-      ? html`<span class="label">current</span>`
-      : html`<form method="post" action="/account/buy">${csrfField(csrf)}<input type="hidden" name="item" value="${p.id}"><button class="small">${account.plan === "none" ? "subscribe" : "switch"}</button></form>`
-  }</td></tr>`,
-)}</table>
-<form method="post" action="/account/buy" class="row">${csrfField(csrf)}<input type="hidden" name="item" value="topup">
-  <div><label for="units" class="label">Top-up (${formatUsd(TOPUP.priceCentsPerUnit)} per ${fmtNum(TOPUP.creditsPerUnit)}, lasts 12 months)</label>
-  <select id="units" name="units">${[1, 2, 5, 10, 25].map((u) => html`<option value="${u}">${fmtNum(u * TOPUP.creditsPerUnit)} credits, ${formatUsd(u * TOPUP.priceCentsPerUnit)}</option>`)}</select></div>
-  <button class="secondary">buy top-up</button>
-</form>
-${account.stripe_customer_id ? html`<p><a href="/account/billing">Invoices and payment details</a></p>` : ""}
 
 <h2>Recent activity</h2>
 ${ledger.length
@@ -134,6 +119,35 @@ ${ledger.length
   });
 
   return router;
+}
+
+/** Plans and top-ups, placed right under the balance so buying is the first thing after it. */
+function buyPanel(account: Account, csrf: string): Html {
+  const subscribed = Boolean(account.stripe_subscription_id) && account.plan !== "none";
+  return html`<section class="buy" aria-labelledby="buy-title">
+<h2 id="buy-title">Get more <span class="mark">credits</span></h2>
+<p class="muted">Plans add credits every month, top-ups are a one-off that lasts ${TOPUP.validMonths} months, and either one lifts the free-tier limits.</p>
+<div class="plans">${Object.values(PLANS).map((p) => {
+    const current = account.plan === p.id;
+    return html`<div class="plan${current ? " current" : ""}">
+  <span class="label">${p.name}</span>
+  <b class="price">${formatUsd(p.priceCents)}<span class="muted">/mo</span></b>
+  <span class="credits">${fmtNum(p.monthlyCredits)} credits</span>
+  <span class="credits muted">${formatUsd(Math.round((p.priceCents / p.monthlyCredits) * 1000))} per 1,000</span>
+  ${current
+    ? html`<span class="label">current plan</span>`
+    : html`<form method="post" action="/account/buy">${csrfField(csrf)}<input type="hidden" name="item" value="${p.id}"><button class="primary">${subscribed ? "switch" : "subscribe"}</button></form>`}
+</div>`;
+  })}</div>
+<form method="post" action="/account/buy" class="row topup">${csrfField(csrf)}<input type="hidden" name="item" value="topup">
+  <div><label for="units" class="label">Or top up (${formatUsd(TOPUP.priceCentsPerUnit)} per ${fmtNum(TOPUP.creditsPerUnit)} credits)</label>
+  <select id="units" name="units">${[1, 2, 5, 10, 25].map((u) => html`<option value="${u}">${fmtNum(u * TOPUP.creditsPerUnit)} credits, ${formatUsd(u * TOPUP.priceCentsPerUnit)}</option>`)}</select></div>
+  <button class="secondary">buy top-up</button>
+</form>
+${subscribed || account.stripe_customer_id
+    ? html`<p><a href="/account/billing">${subscribed ? "Change or cancel your plan, invoices and payment details" : "Invoices and payment details"}</a></p>`
+    : ""}
+</section>`;
 }
 
 function parseCap(value: unknown): number | null {

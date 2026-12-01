@@ -49,6 +49,16 @@ describe.skipIf(!TEST_DATABASE_URL)("sign-up and the free grant", () => {
     expect((await new Browser(base).post(path, {}, "/login")).status).toBe(400);
   });
 
+  it("puts the plans and top-ups right under the balance, before API keys", async () => {
+    const { b } = await signUp("buyer@acme-agency.com");
+    const page = await (await b.get("/account")).text();
+    const buy = page.indexOf('id="buy-title"');
+    expect(buy).toBeGreaterThan(page.indexOf("credits</h1>"));
+    expect(buy).toBeLessThan(page.indexOf("<h2>API keys</h2>"));
+    expect(page.match(/<button class="primary">subscribe<\/button>/g)).toHaveLength(4);
+    expect(page).toContain('value="topup"');
+  });
+
   it("doesn't credit an account until the link is clicked", async () => {
     const b = new Browser(base);
     await b.post("/signup", { email: "later@acme.com" });

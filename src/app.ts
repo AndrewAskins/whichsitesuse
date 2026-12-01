@@ -18,7 +18,7 @@ import type { Services } from "./services.js";
 import { cors, oauthApiRoutes } from "./web/oauth.js";
 import { webRouter } from "./web/router.js";
 
-export const VERSION = "0.1.0";
+export const VERSION = "0.1.1";
 
 export interface AppDeps {
   config: Config;

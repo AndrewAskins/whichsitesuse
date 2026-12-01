@@ -1,6 +1,6 @@
 {
   "name": "whichsitesuse",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Website technology lookup for agents: MCP server and REST API over HTTP Archive data.",
   "type": "module",

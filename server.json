@@ -4,11 +4,27 @@
   "title": "WhichSitesUse",
   "description": "Which sites use a technology, and what a domain runs. Technographics from HTTP Archive's crawl.",
   "websiteUrl": "https://whichsitesuse.com",
+  "icons": [
+    {
+      "src": "https://whichsitesuse.com/assets/favicon.svg",
+      "mimeType": "image/svg+xml",
+      "sizes": [
+        "any"
+      ]
+    },
+    {
+      "src": "https://whichsitesuse.com/assets/apple-touch-icon-180.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "180x180"
+      ]
+    }
+  ],
   "repository": {
     "url": "https://github.com/AndrewAskins/whichsitesuse",
     "source": "github"
   },
-  "version": "0.1.0",
+  "version": "0.1.1",
   "remotes": [
     {
       "type": "streamable-http",

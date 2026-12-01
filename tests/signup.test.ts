@@ -131,17 +131,26 @@ describe.skipIf(!TEST_DATABASE_URL)("sign-up and the free grant", () => {
     expect((await accountFor("ana@acme-agency.com"))!.is_admin).toBe(false);
   });
 
-  it("emails existing accounts a sign-in link and says the same thing to strangers", async () => {
+  it("signs in known emails and signs up new ones from the same form, with the same answer", async () => {
     const known = await new Browser(base).post("/login", { email: "ana@acme-agency.com" });
-    const stranger = await new Browser(base).post("/login", { email: "nobody@acme.com" });
+    const fresh = await new Browser(base).post("/login", { email: "newcomer@acme.com" });
     expect(known.status).toBe(200);
-    expect(stranger.status).toBe(200);
-    expect(t.mailer.sent.map((m) => m.to)).toEqual(["ana@acme-agency.com"]);
-    expect(t.mailer.sent[0]!.subject).toMatch(/sign-in/);
-    // Strangers can't tell from the page, but it points them to sign-up in case they never made an account.
-    const page = await stranger.text();
-    expect(page).toContain('href="/signup"');
-    expect(page).toBe((await known.text()).replace("ana@acme-agency.com", "nobody@acme.com"));
+    expect(fresh.status).toBe(200);
+    expect(t.mailer.sent.map((m) => [m.to, m.template])).toEqual([
+      ["ana@acme-agency.com", "login"],
+      ["newcomer@acme.com", "verify"],
+    ]);
+    expect(await accountFor("newcomer@acme.com")).not.toBeNull();
+    // The page doesn't say which one had an account.
+    expect(await fresh.text()).toBe((await known.text()).replace("ana@acme-agency.com", "newcomer@acme.com"));
+  });
+
+  it("serves one form at /login and /signup", async () => {
+    for (const path of ["/login", "/signup"]) {
+      const page = await (await new Browser(base).get(path)).text();
+      expect(page).toContain('action="/login"');
+      expect(page).toContain("Sign in or");
+    }
   });
 
   it("shows the brand logo, with the hat, and links it to the marketing site", async () => {

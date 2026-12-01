@@ -48,59 +48,62 @@ export function signupRoutes(services: Services): Router {
     ? html`<div class="cf-turnstile" data-sitekey="${config.TURNSTILE_SITE_KEY}" style="margin-top:16px"></div>`
     : html``;
 
-  const signupPage = (res: Response, error?: string, email = "", next = "") =>
-    res.status(error ? 400 : 200).send(
+  /** The one email form: an existing account gets a sign-in link, a new email gets an account and a confirm link. */
+  const emailPage = (res: Response, opts: { error?: string; email?: string; next?: string; title?: string } = {}) =>
+    res.status(opts.error ? 400 : 200).send(
       page({
-        title: "Sign up",
+        title: opts.title ?? "Sign in",
         head: turnstileHead,
-        body: html`<h1>Get an <span class="mark">API key</span></h1>
-<p>Verified work emails get ${FREE_GRANT.credits} free credits, once. Any email can buy credits.</p>
-${notice(error)}
-<form method="post" action="/signup">${csrfField(locals(res).csrf)}<input type="hidden" name="fp" value=""><input type="hidden" name="next" value="${next}">
+        body: html`<h1>Sign in or <span class="mark">sign up</span></h1>
+<p>Enter your email and we'll send you a link. New here? The link creates your account, and verified work emails get ${FREE_GRANT.credits} free credits, once.</p>
+${notice(opts.error)}
+<form method="post" action="/login">${csrfField(locals(res).csrf)}<input type="hidden" name="fp" value=""><input type="hidden" name="next" value="${opts.next ?? ""}">
 <label for="email" class="label">Email</label>
-<input id="email" name="email" type="email" required autocomplete="email" value="${email}" placeholder="you@company.com">
+<input id="email" name="email" type="email" required autocomplete="email" value="${opts.email ?? ""}" placeholder="you@company.com">
 ${turnstileWidget}
-<button>email me a link</button></form>
-<p class="muted">Already signed up? <a href="${withNext("/login", next)}">Sign in</a>.</p>${FINGERPRINT_SCRIPT}`,
+<button>email me a link</button></form>${FINGERPRINT_SCRIPT}`,
       }),
     );
 
-  const checkInbox = (res: Response, email: string) =>
+  const checkInbox = (res: Response, email: string, next: string) =>
     res.send(
       page({
         title: "Check your inbox",
         body: html`<h1>Check your <span class="mark">inbox</span></h1>
-<p>If there's a WhichSitesUse account for <b>${email}</b>, a sign-in link is on its way. It works once.</p>
-<p class="muted">Nothing after a few minutes? Check spam. If you haven't made an account with this email yet, <a href="/signup">sign up</a> instead.</p>`,
+<p>We sent a link to <b>${email}</b>. Open it on this device to carry on. It works once.</p>
+<p class="muted">Nothing after a few minutes? Check spam, or <a href="${withNext("/login", next)}">try a different email</a>.</p>`,
       }),
     );
 
   const limited = (req: Request) => emailLimiter.hit(`email:${req.ip}`, EMAILS_PER_IP_PER_HOUR) > 0;
 
-  router.get("/signup", (req, res) => {
+  const showForm = (title: string) => (req: Request, res: Response) => {
     const next = safeNext(req.query.next);
     if (locals(res).account) return res.redirect(303, next ?? "/account");
-    signupPage(res, undefined, "", next ?? "");
-  });
+    emailPage(res, { next: next ?? "", title });
+  };
+  router.get("/login", showForm("Sign in"));
+  router.get("/signup", showForm("Sign up"));
 
-  router.post("/signup", requireCsrf, async (req, res) => {
+  // Every answer is the same for known and new emails, so the form doesn't reveal who has an account.
+  const continueWithEmail = async (req: Request, res: Response) => {
     const rawEmail = String(req.body.email ?? "");
-    const next = safeNext(req.body.next);
+    const next = safeNext(req.body.next) ?? "";
+    const again = (error: string) => emailPage(res, { error, email: rawEmail, next });
     const parsed = parseEmail(rawEmail);
-    if (!parsed) return signupPage(res, "That doesn't look like an email address.", rawEmail, next ?? "");
-    if (limited(req)) return signupPage(res, "Too many sign-ups from this network. Try again in an hour.", rawEmail, next ?? "");
+    if (!parsed) return again("That doesn't look like an email address.");
+    if (limited(req)) return again("Too many emails from this network. Try again in an hour.");
 
     if (!(await verifyTurnstile(config, String(req.body["cf-turnstile-response"] ?? "") || undefined, req.ip))) {
       await recordSignal(services, { kind: "turnstile_failed", ip: req.ip, emailDomain: parsed.domain });
-      return signupPage(res, "The bot check didn't pass. Reload the page and try again.", rawEmail, next ?? "");
+      return again("The bot check didn't pass. Reload the page and try again.");
     }
-    const status = await emailDomainStatus(services, parsed.domain);
-    if (status === "disposable") {
+    if ((await emailDomainStatus(services, parsed.domain)) === "disposable") {
       await recordSignal(services, { kind: "disposable_signup", ip: req.ip, emailDomain: parsed.domain });
-      return signupPage(res, "Disposable email addresses can't sign up. Use your work email.", rawEmail, next ?? "");
+      return again("Disposable email addresses can't sign up. Use your work email.");
     }
 
-    // The same inbox (dots and +tags aside) is the same account: send it a sign-in link instead.
+    // The same inbox (dots and +tags aside) is the same account.
     let account = await services.accounts.byNormalizedEmail(parsed.normalized);
     if (!account) {
       const fp = typeof req.body.fp === "string" && /^[0-9a-f]{64}$/.test(req.body.fp) ? req.body.fp : null;
@@ -115,36 +118,12 @@ ${turnstileWidget}
         account = await services.accounts.byNormalizedEmail(parsed.normalized);
       }
     }
-    if (account) await sendMagicLink(services, account, next);
-    checkInbox(res, parsed.email);
-  });
-
-  router.get("/login", (req, res) => {
-    const next = safeNext(req.query.next);
-    if (locals(res).account) return res.redirect(303, next ?? "/account");
-    res.send(
-      page({
-        title: "Sign in",
-        body: html`<h1>Sign <span class="mark">in</span></h1>
-<form method="post" action="/login">${csrfField(locals(res).csrf)}<input type="hidden" name="next" value="${next ?? ""}">
-<label for="email" class="label">Email</label>
-<input id="email" name="email" type="email" required autocomplete="email">
-<button>email me a link</button></form>
-<p class="muted">New here? <a href="${withNext("/signup", next ?? "")}">Sign up</a>.</p>`,
-      }),
-    );
-  });
-
-  router.post("/login", requireCsrf, async (req, res) => {
-    const parsed = parseEmail(String(req.body.email ?? ""));
-    if (!parsed) return res.redirect(303, "/login");
-    if (!limited(req)) {
-      const account = await services.accounts.byNormalizedEmail(parsed.normalized);
-      // Same answer either way, so the form doesn't reveal who has an account.
-      if (account) await sendMagicLink(services, account, safeNext(req.body.next));
-    }
-    checkInbox(res, parsed.email);
-  });
+    if (account) await sendMagicLink(services, account, next || null);
+    checkInbox(res, parsed.email, next);
+  };
+  router.post("/login", requireCsrf, continueWithEmail);
+  // Older pages and agents post here; it's the same flow.
+  router.post("/signup", requireCsrf, continueWithEmail);
 
   // Mail scanners open links, so GET only shows a button; the POST uses the link.
   router.get("/auth/:token", async (req, res) => {

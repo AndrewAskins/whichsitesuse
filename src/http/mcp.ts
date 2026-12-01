@@ -37,6 +37,8 @@ export function buildMcpServer(
         // Directories check these. No tool deletes or overwrites anything: buy_credits only
         // makes a checkout link that a human opens and pays, and contact_support sends one message.
         annotations: {
+          // The Claude directory reads the listing name from annotations.title, not the tool's title.
+          title: op.title,
           readOnlyHint: op.rest.method === "get",
           destructiveHint: false,
           idempotentHint: op.rest.method === "get",

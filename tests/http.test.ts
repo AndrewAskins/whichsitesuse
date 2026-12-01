@@ -87,6 +87,7 @@ describe("MCP over Streamable HTTP", () => {
     // Directories read these: nothing is destructive, and only buy_credits and contact_support aren't read-only.
     for (const tool of tools) {
       expect(tool.annotations?.destructiveHint).toBe(false);
+      expect(tool.annotations?.title).toBe(tool.title);
       expect(tool.annotations?.readOnlyHint).toBe(!["buy_credits", "contact_support"].includes(tool.name));
     }
 

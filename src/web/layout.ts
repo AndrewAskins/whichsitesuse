@@ -78,6 +78,19 @@ th{font:500 11px "JetBrains Mono",ui-monospace,monospace;text-transform:uppercas
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
 .row input,.row select{width:auto}
 .secret{font:500 15px "JetBrains Mono",ui-monospace,monospace;background:var(--moon);color:#0B0B0B;padding:12px;word-break:break-all}
+.buy{border:1.5px solid var(--strong);border-left:6px solid var(--moon);padding:24px;margin:32px 0}
+.buy h2{margin-top:0}
+.plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:16px 0}
+.plan{display:flex;flex-direction:column;gap:4px;border:1.5px solid var(--strong);padding:16px;min-width:0}
+.plan.current{background:var(--moon);color:#0B0B0B}.plan.current .muted,.plan.current .label{color:#0B0B0B}
+.plan .price{font:700 24px/1.2 "JetBrains Mono",ui-monospace,monospace;letter-spacing:-.03em}
+.plan form{margin-top:auto}.plan button{width:100%}
+button.primary{background:var(--moon);color:#0B0B0B;border-color:#0B0B0B;font-weight:700}
+.topup select{width:auto;max-width:100%}
+.plan .credits{font-size:14px}
+.stat .label{display:block;line-height:1.35}
+@media (max-width:480px){.buy{padding:16px}.plans{grid-template-columns:1fr 1fr;gap:8px}.plan{padding:12px}.plan .price{font-size:20px}
+.stats{gap:8px}.stat{min-width:0;flex:1 1 0;padding:12px}.stat b{font-size:22px}.stat .muted{font-size:13px}}
 `;
 
 export interface PageOptions {

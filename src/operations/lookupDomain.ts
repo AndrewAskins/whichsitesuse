@@ -81,6 +81,7 @@ export const lookupDomain: Operation<typeof input.shape, CoveredDomain | Uncover
     "If the domain isn't in the dataset the answer says covered: false and costs nothing.",
   rest: { method: "get", path: "/domains/:domain" },
   pricing: "paid",
+  view: { invoking: "Looking up the stack…", invoked: "Stack found" },
   input,
   async run({ domain: raw }, ctx) {
     const snapshot = requireSnapshot(ctx);

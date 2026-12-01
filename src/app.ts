@@ -72,6 +72,12 @@ export function createApp({
 
   if (services) app.use(oauthApiRoutes(services));
 
+  // OpenAI's plugin portal checks this token to confirm we own the MCP server's domain.
+  app.get("/.well-known/openai-apps-challenge", (_req, res) => {
+    if (!config.OPENAI_APPS_CHALLENGE) return res.status(404).type("text/plain").send("Not found");
+    res.type("text/plain").send(config.OPENAI_APPS_CHALLENGE);
+  });
+
   const mcp = mcpHandler(operations, deps, VERSION);
   app.use("/mcp", cors);
   app.post("/mcp", mcp);

@@ -63,6 +63,14 @@ export interface Operation<S extends z.ZodRawShape = z.ZodRawShape, T = unknown>
   pricing?: "free" | "account" | "paid";
   input: z.ZodObject<S>;
   run(input: z.infer<z.ZodObject<S>>, ctx: OperationContext): Promise<OperationResult<T>>;
+  /**
+   * How the tool looks in apps that don't allow selling digital goods (ChatGPT; see http/surface.ts).
+   * "hide" leaves the tool out; otherwise a description and a data filter without the buying parts.
+   * Unset: the tool is the same everywhere.
+   */
+  noCommerce?: "hide" | { description?: string; data?(data: T): unknown };
+  /** MCP only: draw the result in the results view (http/views.ts), with ChatGPT's status lines while it runs. */
+  view?: { invoking: string; invoked: string };
   /** REST only: renders the result as CSV when the call passes format=csv. */
   csv?: { filename: string; render(data: T): string };
 }

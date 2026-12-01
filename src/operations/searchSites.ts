@@ -106,6 +106,7 @@ export const searchSites: Operation<typeof input.shape, SiteSearch> = {
     "Page with next_cursor.",
   rest: { method: "get", path: "/sites" },
   pricing: "paid",
+  view: { invoking: "Finding sites…", invoked: "Sites found" },
   input,
   async run(args, ctx) {
     if (args.format === "csv" && !ctx.billing.canExport) {

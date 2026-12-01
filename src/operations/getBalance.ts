@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { isTrial } from "../auth/accounts.js";
 import { PLANS, TRIAL_CAPS } from "../billing/plans.js";
+import { SITE_ORIGIN } from "../seo/config.js";
 import { PRICE_SUMMARY } from "./billing.js";
 import { OperationError, type Operation } from "./types.js";
 
@@ -25,6 +26,13 @@ export const getBalance: Operation<typeof input.shape, BalanceResult> = {
     "whether the purchase has landed.",
   rest: { method: "get", path: "/balance" },
   pricing: "account",
+  // Inside ChatGPT: the same balance, with no prices and no link to buy.
+  noCommerce: {
+    description:
+      "Credits left (plan, top-up and free), the plan and its renewal date, and this API key's monthly cap and " +
+      "what it has used. Free. Call it before a large search.",
+    data: ({ buy_credits_url: _url, prices: _prices, ...rest }) => ({ ...rest, about_credits_url: `${SITE_ORIGIN}/docs/credits/` }),
+  },
   input,
   async run(_input, ctx) {
     const { caller, services } = ctx;

@@ -44,6 +44,22 @@ REST, so the two can't drift. Every response carries `meta.crawl_date`,
 `count_sites` and `search_sites` share one filter (`src/operations/siteFilters.ts`).
 REST takes lists as `technologies=shopify,klaviyo` or repeated params, and CWV as `cwv=lcp:pass,cls:fail`.
 
+### In ChatGPT (and other MCP Apps hosts)
+
+- `lookup_domain`, `search_sites` and `count_sites` link to one MCP Apps view, `ui://whichsitesuse/results-v1`
+  (`src/views/results.html`, served by `src/http/views.ts`): a card with the stack, the site table or the
+  count by rank. It's one self-contained file that loads nothing, so its CSP allows nothing extra. Bump the
+  URI's version on a breaking change, since hosts cache views by URI.
+- ChatGPT's app rules forbid selling credits inside ChatGPT. A call over a ChatGPT OAuth connection
+  (`src/http/surface.ts`: its client metadata document or return address is on chatgpt.com or openai.com)
+  gets no `buy_credits` tool, no checkout links in `insufficient_credits`, and no prices in `get_balance`;
+  each operation says how in its `noCommerce` field. Claude and API keys are unchanged.
+- Reviewers can't open magic links, so one review account can sign in with a password at `/login/review`
+  (`REVIEW_LOGIN_EMAIL`, and `REVIEW_LOGIN_PASSWORD_HASH` from `node scripts/review-password.mjs`).
+  Unset, the page redirects to `/login`.
+- `OPENAI_APPS_CHALLENGE` is the domain-check token from OpenAI's plugin portal, served at
+  `/.well-known/openai-apps-challenge`.
+
 ## Accounts, credits and billing
 
 - **Sign-up** (`src/web/signup.ts`): magic links only, no passwords. Disposable domains are refused;

@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WhichSitesUse results</title>
+<style>
+  /* Moonlight, sized for a chat card: black and white, square corners, one yellow highlight.
+     The host's own fonts and colors win where it sends them (hostContext.styles.variables). */
+  :root {
+    --wsu-bg: var(--color-background-primary, #ffffff);
+    --wsu-ink: var(--color-text-primary, #0b0b0b);
+    --wsu-muted: var(--color-text-secondary, #6e6e6e);
+    --wsu-line: var(--color-border-primary, #e8e8e8);
+    --wsu-strong: #0b0b0b;
+    --wsu-moon: #ffe14d;
+    --wsu-good: #1f7a3d;
+    --wsu-bad: #b3261e;
+    --wsu-sans: var(--font-sans, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif);
+    --wsu-mono: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+    color-scheme: light;
+  }
+  :root[data-theme="dark"] {
+    --wsu-bg: var(--color-background-primary, #0b0b0b);
+    --wsu-ink: var(--color-text-primary, #f2f2f2);
+    --wsu-muted: var(--color-text-secondary, #8c8c8c);
+    --wsu-line: var(--color-border-primary, #242424);
+    --wsu-strong: #f2f2f2;
+    --wsu-moon: #f2d04b;
+    --wsu-good: #5cc282;
+    --wsu-bad: #ff8a80;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: transparent; }
+  body { font: 14px/1.45 var(--wsu-sans); color: var(--wsu-ink); }
+  main { padding: 16px; }
+  .label { font: 500 11px/1.3 var(--wsu-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--wsu-muted); }
+  .muted { color: var(--wsu-muted); }
+  .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 12px; margin-bottom: 12px; }
+  .title { font: 700 20px/1.15 var(--wsu-mono); letter-spacing: -0.02em; margin: 0; overflow-wrap: anywhere; }
+  .big { font: 700 32px/1 var(--wsu-mono); letter-spacing: -0.03em; }
+  .pill { display: inline-block; padding: 2px 7px; border: 1px solid var(--wsu-line); font: 12px/1.4 var(--wsu-mono); white-space: nowrap; }
+  .pill.moon { background: var(--wsu-moon); border-color: var(--wsu-moon); color: #0b0b0b; }
+  .pill .v { color: var(--wsu-muted); margin-left: 4px; }
+  .pill.moon .v { color: #0b0b0b; opacity: 0.7; }
+  .pills { display: flex; flex-wrap: wrap; gap: 6px; }
+  .group { padding: 10px 0; border-top: 1px solid var(--wsu-line); display: grid; grid-template-columns: minmax(96px, 30%) 1fr; gap: 6px 12px; }
+  .cwv { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 4px 0 12px; font: 12px/1.4 var(--wsu-mono); }
+  .cwv b { font-weight: 500; }
+  .dot { display: inline-block; width: 8px; height: 8px; margin-right: 4px; vertical-align: 0; background: var(--wsu-line); }
+  .dot.pass { background: var(--wsu-good); }
+  .dot.fail { background: var(--wsu-bad); }
+  table { width: 100%; border-collapse: collapse; border-top: 1.5px solid var(--wsu-strong); }
+  th { text-align: left; padding: 6px 8px 6px 0; border-bottom: 1px solid var(--wsu-line); }
+  td { padding: 8px 8px 8px 0; border-bottom: 1px solid var(--wsu-line); vertical-align: top; }
+  td.domain { font: 500 13px/1.35 var(--wsu-mono); overflow-wrap: anywhere; }
+  td.rank, td.cwvcell { font: 12px/1.35 var(--wsu-mono); white-space: nowrap; }
+  a { color: inherit; text-decoration: underline; text-decoration-color: var(--wsu-line); text-underline-offset: 2px; cursor: pointer; }
+  a:hover { text-decoration-color: currentColor; }
+  button { font: 500 12px/1 var(--wsu-mono); padding: 8px 12px; border: 1.5px solid var(--wsu-strong); background: transparent; color: var(--wsu-ink); cursor: pointer; }
+  .bars { display: grid; grid-template-columns: auto 1fr auto; gap: 6px 10px; align-items: center; margin-top: 14px; font: 12px/1.3 var(--wsu-mono); }
+  .bar { height: 10px; background: var(--wsu-moon); min-width: 2px; }
+  .foot { margin-top: 12px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font: 11px/1.4 var(--wsu-mono); color: var(--wsu-muted); }
+  .error { border-left: 3px solid var(--wsu-bad); padding: 4px 0 4px 12px; }
+  @media (max-width: 480px) {
+    .group { grid-template-columns: 1fr; }
+    th.hide-sm, td.hide-sm { display: none; }
+  }
+</style>
+</head>
+<body>
+<main id="app"><p class="muted">Loading results…</p></main>
+<script>
+(() => {
+  // The MCP Apps bridge (io.modelcontextprotocol/ui), written by hand so the view is one small file:
+  // ask the host for its context, then draw each tool result it sends.
+  const PROTOCOL_VERSION = "2026-01-26";
+  const app = document.getElementById("app");
+  const state = { tool: null, input: null, result: null };
+  let nextId = 1;
+  const pending = new Map();
+
+  const send = (msg) => window.parent.postMessage(msg, "*");
+  const notify = (method, params) => send({ jsonrpc: "2.0", method, params: params || {} });
+  const request = (method, params) =>
+    new Promise((resolve, reject) => {
+      const id = nextId++;
+      pending.set(id, { resolve, reject });
+      send({ jsonrpc: "2.0", id, method, params: params || {} });
+    });
+
+  // ---- helpers ----
+  const el = (tag, attrs, ...children) => {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v === undefined || v === null || v === false) continue;
+      if (k === "class") node.className = v;
+      else if (k === "onclick") node.addEventListener("click", v);
+      else node.setAttribute(k, v);
+    }
+    for (const child of children.flat()) {
+      if (child === null || child === undefined || child === false) continue;
+      node.append(child instanceof Node ? child : document.createTextNode(String(child)));
+    }
+    return node;
+  };
+  const num = (n) => (typeof n === "number" ? n.toLocaleString("en-US") : "–");
+  const short = (n) => (n >= 1e6 ? `${n / 1e6}M` : n >= 1e3 ? `${n / 1e3}k` : String(n));
+  const rankLabel = (bucket) => (bucket === null || bucket === undefined ? "unranked" : `top ${short(bucket)}`);
+  // count_sites buckets are bands: 5000 is sites ranked 1k to 5k, after the 1000 bucket.
+  const bandLabel = (bucket, previous) =>
+    bucket === null || bucket === undefined ? "unranked" : previous ? `${short(previous)}–${short(bucket)}` : `top ${short(bucket)}`;
+  const monthLabel = (date) => {
+    if (!date) return null;
+    const d = new Date(`${String(date).slice(0, 10)}T00:00:00Z`);
+    return isNaN(d) ? String(date) : d.toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
+  };
+  const openLink = (url) => (event) => {
+    event.preventDefault();
+    request("ui/open-link", { url }).catch(() => {
+      if (window.openai && typeof window.openai.openExternal === "function") window.openai.openExternal({ href: url });
+    });
+  };
+  const siteLink = (domain) => el("a", { href: `https://${domain}`, onclick: openLink(`https://${domain}`) }, domain);
+  const searched = () => new Set(((state.input && state.input.technologies) || []).map((s) => String(s).toLowerCase()));
+  const techPill = (tech, highlight) =>
+    el("span", { class: highlight ? "pill moon" : "pill" }, tech.name, tech.version ? el("span", { class: "v" }, tech.version) : null);
+
+  const cwvLine = (cwv, label) => {
+    if (!cwv) return null;
+    const metric = (name, m) => {
+      const verdict = m && m.pass === true ? "pass" : m && m.pass === false ? "fail" : "none";
+      return el("span", {}, el("span", { class: `dot ${verdict}` }), name, " ", el("span", { class: "muted" }, verdict === "none" ? "no data" : verdict));
+    };
+    return el("div", { class: "cwv" }, label ? el("b", {}, label) : null, metric("LCP", cwv.lcp), metric("INP", cwv.inp), metric("CLS", cwv.cls));
+  };
+  const cwvDots = (cwv) =>
+    el("span", { title: "LCP, INP, CLS" }, ...["lcp", "inp", "cls"].map((k) => {
+      const m = cwv && cwv[k];
+      return el("span", { class: `dot ${m && m.pass === true ? "pass" : m && m.pass === false ? "fail" : ""}` });
+    }));
+
+  const footer = (meta) => {
+    if (!meta) return null;
+    const bits = [];
+    if (meta.crawl_date) bits.push(`HTTP Archive crawl, ${monthLabel(meta.crawl_date)}`);
+    bits.push(`${num(meta.credits_used)} credits used${typeof meta.credits_remaining === "number" ? `, ${num(meta.credits_remaining)} left` : ""}`);
+    return el("div", { class: "foot" }, el("span", {}, bits.join(" · ")), el("span", {}, "whichsitesuse.com"));
+  };
+
+  // ---- views ----
+  // The categories people ask about first; the rest follow alphabetically, Miscellaneous last.
+  const FIRST = ["CMS", "Ecommerce", "Page builders", "Marketing automation", "Email", "Live chat", "Analytics",
+    "Payment processors", "JavaScript frameworks", "Web frameworks", "CDN", "Hosting", "PaaS"];
+  const order = (category) => {
+    const i = FIRST.indexOf(category);
+    return i >= 0 ? i : category === "Miscellaneous" ? 999 : 100;
+  };
+
+  function renderLookup(data, meta) {
+    if (!data.covered) {
+      return [el("div", { class: "head" }, el("h1", { class: "title" }, data.domain)), el("p", {}, data.message), footer(meta)];
+    }
+    const groups = [...(data.stack || [])].sort((a, b) => order(a.category) - order(b.category) || a.category.localeCompare(b.category));
+    const total = groups.reduce((n, g) => n + g.technologies.length, 0);
+    const SHOW = 8;
+    const list = el("div", {});
+    const draw = (all) => {
+      list.replaceChildren(...groups.slice(0, all ? groups.length : SHOW).map((g) =>
+        el("div", { class: "group" }, el("div", { class: "label" }, g.category), el("div", { class: "pills" }, g.technologies.map((t) => techPill(t, false))))));
+      if (!all && groups.length > SHOW) {
+        list.append(el("div", { class: "group" }, el("div", {}), el("div", {}, el("button", { onclick: () => draw(true) }, `show all ${groups.length} categories`))));
+      }
+    };
+    draw(false);
+    return [
+      el("div", { class: "head" },
+        el("h1", { class: "title" }, siteLink(data.domain)),
+        el("span", { class: "pill" }, rankLabel(data.rank_bucket)),
+        el("span", { class: "label" }, `${total} technologies`)),
+      cwvLine(data.cwv && data.cwv.mobile, "mobile"),
+      cwvLine(data.cwv && data.cwv.desktop, "desktop"),
+      list,
+      footer(meta),
+    ];
+  }
+
+  function renderSearch(data, meta) {
+    const sites = data.sites || [];
+    const wanted = searched();
+    const SHOW = 15;
+    const device = sites[0] && sites[0].cwv ? sites[0].cwv.device : "mobile";
+    // Every site matched the same technologies with no versions: the column would only repeat the title.
+    const sameEverywhere = sites.every((s) => (s.technologies || []).every((t) => !t.version && wanted.has(String(t.slug).toLowerCase())) && (s.technologies || []).length === wanted.size);
+    const showMatched = wanted.size === 0 || !sameEverywhere;
+    const body = el("tbody", {});
+    const draw = (all) => {
+      body.replaceChildren(...sites.slice(0, all ? sites.length : SHOW).map((s) =>
+        el("tr", {},
+          el("td", { class: "domain" }, siteLink(s.domain)),
+          el("td", { class: "rank" }, rankLabel(s.rank_bucket)),
+          showMatched ? el("td", { class: "hide-sm" }, el("div", { class: "pills" }, (s.technologies || []).map((t) => techPill(t, wanted.has(String(t.slug).toLowerCase()))))) : null,
+          el("td", { class: "cwvcell" }, cwvDots(s.cwv)))));
+      more.hidden = all || sites.length <= SHOW;
+    };
+    const more = el("button", { onclick: () => draw(true) }, `show all ${sites.length} sites`);
+    draw(false);
+    return [
+      el("div", { class: "head" },
+        el("span", { class: "big" }, num(sites.length)),
+        el("span", { class: "label" }, sites.length === 1 ? "site" : "sites", wanted.size ? ` using ${[...wanted].join(" + ")}` : "")),
+      sites.length
+        ? el("table", {},
+            el("thead", {}, el("tr", {},
+              el("th", { class: "label" }, "domain"), el("th", { class: "label" }, "rank"),
+              showMatched ? el("th", { class: "label hide-sm" }, "matched") : null, el("th", { class: "label" }, `cwv (${device})`))),
+            body)
+        : el("p", { class: "muted" }, "No sites on this page."),
+      sites.length ? el("p", { class: "label", style: "margin:8px 0 0;text-transform:none;letter-spacing:0" },
+        el("span", { class: "dot pass" }), "pass  ", el("span", { class: "dot fail" }), "fail  ", el("span", { class: "dot" }), "no data  ·  LCP, INP, CLS") : null,
+      el("div", { style: "margin-top:12px" }, more),
+      data.next_cursor ? el("p", { class: "muted" }, "More sites match. Ask for the next page to see them.") : null,
+      footer(meta),
+    ];
+  }
+
+  function renderCount(data, meta) {
+    const buckets = data.by_rank_bucket || [];
+    const max = Math.max(1, ...buckets.map((b) => b.sites));
+    const wanted = searched();
+    return [
+      el("div", { class: "head" },
+        el("span", { class: "big" }, num(data.total)),
+        el("span", { class: "label" }, "sites", wanted.size ? ` using ${[...wanted].join(" + ")}` : "")),
+      el("div", { class: "bars" }, buckets.flatMap((b, i) => [
+        el("span", {}, bandLabel(b.rank_bucket, i > 0 ? buckets[i - 1].rank_bucket : null)),
+        el("div", {}, el("div", { class: "bar", style: `width:${Math.max(0.5, (b.sites / max) * 100)}%` })),
+        el("span", {}, num(b.sites)),
+      ])),
+      el("p", { class: "muted" }, `The full list is ${num(data.full_list_credits)} credits, 1 per site.`),
+      footer(meta),
+    ];
+  }
+
+  function renderError(result) {
+    let message = "Something went wrong.";
+    try {
+      const text = (result.content || []).find((c) => c.type === "text");
+      const parsed = JSON.parse(text.text);
+      message = (parsed.error && parsed.error.message) || message;
+    } catch (e) {}
+    return [el("p", { class: "error" }, message)];
+  }
+
+  function render() {
+    const result = state.result;
+    if (!result) return;
+    const body = result.structuredContent || null;
+    let nodes;
+    if (result.isError || !body) nodes = renderError(result);
+    else {
+      const data = body.data || {};
+      const tool = state.tool || (data.stack || "covered" in data ? "lookup_domain" : data.sites ? "search_sites" : data.by_rank_bucket ? "count_sites" : null);
+      nodes = tool === "lookup_domain" ? renderLookup(data, body.meta)
+        : tool === "search_sites" ? renderSearch(data, body.meta)
+        : tool === "count_sites" ? renderCount(data, body.meta)
+        : [el("p", { class: "muted" }, "Results are in the conversation.")];
+    }
+    app.replaceChildren(...nodes.filter(Boolean));
+  }
+
+  function applyContext(ctx) {
+    if (!ctx) return;
+    if (ctx.theme) document.documentElement.dataset.theme = ctx.theme;
+    const vars = ctx.styles && ctx.styles.variables;
+    if (vars) for (const [k, v] of Object.entries(vars)) if (k.startsWith("--") && typeof v === "string") document.documentElement.style.setProperty(k, v);
+    if (ctx.toolInfo && ctx.toolInfo.tool && ctx.toolInfo.tool.name) state.tool = ctx.toolInfo.tool.name;
+  }
+
+  window.addEventListener("message", (event) => {
+    if (event.source !== window.parent) return;
+    const msg = event.data;
+    if (!msg || msg.jsonrpc !== "2.0") return;
+    if (msg.id !== undefined && !msg.method) {
+      const waiter = pending.get(msg.id);
+      if (!waiter) return;
+      pending.delete(msg.id);
+      msg.error ? waiter.reject(msg.error) : waiter.resolve(msg.result);
+      return;
+    }
+    switch (msg.method) {
+      case "ui/notifications/tool-input":
+        state.input = (msg.params && msg.params.arguments) || null;
+        render();
+        break;
+      case "ui/notifications/tool-result":
+        state.result = msg.params;
+        render();
+        break;
+      case "ui/notifications/host-context-changed":
+        applyContext(msg.params);
+        render();
+        break;
+      default:
+        // Host requests we don't act on (like ui/resource-teardown) still get an answer.
+        if (msg.id !== undefined) send({ jsonrpc: "2.0", id: msg.id, result: {} });
+    }
+  });
+
+  // Tell the host how tall the card is, so it never scrolls inside.
+  let lastHeight = 0;
+  new ResizeObserver(() => {
+    const height = Math.ceil(document.documentElement.getBoundingClientRect().height);
+    if (height !== lastHeight) {
+      lastHeight = height;
+      notify("ui/notifications/size-changed", { height });
+    }
+  }).observe(document.body);
+
+  request("ui/initialize", {
+    appInfo: { name: "whichsitesuse-results", version: "1.0.0" },
+    appCapabilities: { availableDisplayModes: ["inline"] },
+    protocolVersion: PROTOCOL_VERSION,
+  })
+    .then((res) => {
+      applyContext(res && res.hostContext);
+      notify("ui/notifications/initialized");
+      render();
+    })
+    .catch(() => {});
+
+  // Hosts that only speak the older window.openai API: read the result from there.
+  setTimeout(() => {
+    if (state.result || !window.openai || !window.openai.toolOutput) return;
+    if (window.openai.theme) document.documentElement.dataset.theme = window.openai.theme;
+    state.input = window.openai.toolInput || null;
+    state.result = { structuredContent: window.openai.toolOutput };
+    render();
+  }, 800);
+})();
+</script>
+</body>
+</html>

@@ -4,6 +4,10 @@ const bool = z
   .enum(["true", "false", "1", "0"])
   .transform((v) => v === "true" || v === "1");
 
+/** An env var left empty counts as unset. */
+const optional = <T extends z.ZodType>(type: T) =>
+  z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? undefined : v), type.optional());
+
 const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().positive().default(3000),
@@ -60,6 +64,16 @@ const schema = z.object({
   // Signs magic links, sessions, CSRF tokens, checkout links and hashes device fingerprints.
   // Required in production; a fixed dev value is used elsewhere.
   SESSION_SECRET: z.string().min(32).optional(),
+
+  // The token OpenAI's plugin portal shows when it verifies that we own the MCP server's domain. Served
+  // as plain text at /.well-known/openai-apps-challenge; unset, that path is a 404.
+  OPENAI_APPS_CHALLENGE: optional(z.string().trim().max(512)),
+
+  // One review account that app directories (ChatGPT's reviewers) sign in to with a password, since they
+  // can't open a magic link. Both unset (the default) turns the password sign-in off. The hash comes from
+  // `node scripts/review-password.mjs`: scrypt:<salt hex>:<hash hex>.
+  REVIEW_LOGIN_EMAIL: optional(z.string().email()),
+  REVIEW_LOGIN_PASSWORD_HASH: optional(z.string().regex(/^scrypt:[0-9a-f]{32}:[0-9a-f]{128}$/)),
 
   // Stripe, WhichSitesUse's own account (test mode until launch).
   STRIPE_SECRET_KEY: z.string().optional(),

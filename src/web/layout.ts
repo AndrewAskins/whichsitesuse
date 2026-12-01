@@ -111,7 +111,7 @@ export function page({ title, body, signedIn, isAdmin, head }: PageOptions): str
 <nav>${
     signedIn
       ? html`<a href="/account">account</a>${isAdmin ? html`<a href="/admin">admin</a>` : ""}<form class="inline" method="post" action="/logout"><button class="secondary small" style="margin-left:16px">sign out</button></form>`
-      : html`<a href="/login">sign in</a><a href="/signup">sign up</a>`
+      : html`<a href="/login">sign in</a>`
   }</nav></header>
 <main>${body}</main></body></html>`}`;
 }

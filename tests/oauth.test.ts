@@ -206,6 +206,21 @@ describe.skipIf(!TEST_DATABASE_URL)("OAuth for MCP clients", () => {
     expect(done.headers.get("location")).toBe(path);
   });
 
+  it("lets someone with no account sign up mid-connect and land back on consent", async () => {
+    const client = await register();
+    const path = authorizePath(client.client_id, pkce().challenge);
+    t.mailer.sent.length = 0;
+    await new Browser(base).post("/login", { email: "first-time@acme-agency.com", next: path }, "/login");
+    const mail = t.mailer.sent[0]!;
+    expect(mail.template).toBe("verify");
+    const link = new URL(mail.text.match(/(http\S+\/auth\/\S+)/)![1]!);
+    expect(link.searchParams.get("next")).toBe(path);
+    const b = new Browser(base);
+    const done = await b.post(link.pathname + link.search, {}, link.pathname + link.search);
+    expect(done.headers.get("location")).toBe(path);
+    expect((await b.get(path)).status).toBe(200);
+  });
+
   it("never redirects to an unregistered return address, and reports denial", async () => {
     const client = await register();
     const { b } = await signedIn("deny@acme.com");

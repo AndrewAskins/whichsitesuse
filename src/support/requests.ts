@@ -126,7 +126,7 @@ export async function sendSupportRequest(services: Services, req: SupportRequest
         ? {
             subject,
             replyTo: account.email,
-            // Also sent so a template that still lays out \`text\` keeps working while a new one is set up.
+            // Also sent so a template that still lays out `text` keeps working while a new one is set up.
             text,
             email: parts.email,
             summary: parts.summary,

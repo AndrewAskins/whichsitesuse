@@ -1,5 +1,6 @@
 import { Router, type Request, type Response } from "express";
 import { recordSignal } from "../abuse/alerts.js";
+import { attributionFields, attributionFrom, attributionProperties, type Attribution } from "../analytics/attribution.js";
 import { RateLimiter } from "../abuse/rateLimit.js";
 import { parseEmail } from "../auth/email.js";
 import { emailDomainStatus } from "../auth/emailLists.js";
@@ -49,7 +50,10 @@ export function signupRoutes(services: Services): Router {
     : html``;
 
   /** The one email form: an existing account gets a sign-in link, a new email gets an account and a confirm link. */
-  const emailPage = (res: Response, opts: { error?: string; email?: string; next?: string; title?: string } = {}) =>
+  const emailPage = (
+    res: Response,
+    opts: { error?: string; email?: string; next?: string; title?: string; attribution?: Attribution } = {},
+  ) =>
     res.status(opts.error ? 400 : 200).send(
       page({
         title: opts.title ?? "Sign in",
@@ -58,6 +62,7 @@ export function signupRoutes(services: Services): Router {
 <p>Enter your email and we'll send you a link. New here? The link creates your account, and verified work emails get ${FREE_GRANT.credits} free credits, once.</p>
 ${notice(opts.error)}
 <form method="post" action="/login">${csrfField(locals(res).csrf)}<input type="hidden" name="fp" value=""><input type="hidden" name="next" value="${opts.next ?? ""}">
+${Object.entries(attributionFields(opts.attribution ?? {})).map(([k, v]) => html`<input type="hidden" name="${k}" value="${v}">`)}
 <label for="email" class="label">Email</label>
 <input id="email" name="email" type="email" required autocomplete="email" value="${opts.email ?? ""}" placeholder="you@company.com">
 ${turnstileWidget}
@@ -80,7 +85,7 @@ ${turnstileWidget}
   const showForm = (title: string) => (req: Request, res: Response) => {
     const next = safeNext(req.query.next);
     if (locals(res).account) return res.redirect(303, next ?? "/account");
-    emailPage(res, { next: next ?? "", title });
+    emailPage(res, { next: next ?? "", title, attribution: attributionFrom(req.query as Record<string, unknown>, req.get("referer")) });
   };
   router.get("/login", showForm("Sign in"));
   router.get("/signup", showForm("Sign up"));
@@ -89,7 +94,8 @@ ${turnstileWidget}
   const continueWithEmail = async (req: Request, res: Response) => {
     const rawEmail = String(req.body.email ?? "");
     const next = safeNext(req.body.next) ?? "";
-    const again = (error: string) => emailPage(res, { error, email: rawEmail, next });
+    const attribution = attributionFrom(req.body as Record<string, unknown>);
+    const again = (error: string) => emailPage(res, { error, email: rawEmail, next, attribution });
     const parsed = parseEmail(rawEmail);
     if (!parsed) return again("That doesn't look like an email address.");
     if (limited(req)) return again("Too many emails from this network. Try again in an hour.");
@@ -112,6 +118,7 @@ ${turnstileWidget}
           ...parsed,
           ip: req.ip ?? null,
           fingerprintHash: fp ? hmac(sessionSecret(config), `fp:${fp}`) : null,
+          attribution: { ...attribution, ...(await oauthClientFor(services, next)) },
         });
       } catch (err) {
         if (!isUniqueViolation(err)) throw err;
@@ -153,6 +160,17 @@ ${turnstileWidget}
       } catch (err) {
         log.error({ err, account: account.id }, "free grant check failed");
       }
+      services.analytics.capture({
+        event: "user_signed_up",
+        distinctId: account.id,
+        properties: {
+          free_credits: welcome || "unknown",
+          email_domain: account.email_domain,
+          via_oauth: Boolean(account.signup_attribution?.oauth_client),
+          ...attributionProperties(account.signup_attribution),
+          $set: { email: account.email, email_domain: account.email_domain, signed_up_at: new Date().toISOString() },
+        },
+      });
     }
     await startSession(services, res, account.id);
     // Someone connecting an app (OAuth) goes straight back to it.
@@ -212,6 +230,15 @@ check got it wrong, tell us who you are and what you'll use WhichSitesUse for. A
 <label for="message" class="label">About you</label>
 <textarea id="message" name="message" maxlength="2000" required placeholder="Your company or site, and what you're building"></textarea>
 <button>send request</button></form>`;
+}
+
+/** The app (OAuth client) that sent someone to sign in, from the authorize link they'll return to. */
+async function oauthClientFor(services: Services, next: string): Promise<Pick<Attribution, "oauth_client">> {
+  if (!next.startsWith("/oauth/authorize?")) return {};
+  const clientId = new URLSearchParams(next.slice(next.indexOf("?") + 1)).get("client_id");
+  if (!clientId) return {};
+  const { rows } = await services.db.query<{ client_name: string }>(`SELECT client_name FROM oauth_clients WHERE client_id = $1`, [clientId]);
+  return rows[0] ? { oauth_client: rows[0].client_name.slice(0, 100) } : {};
 }
 
 /** A same-site path to return to after signing in, or null. Never another host. */

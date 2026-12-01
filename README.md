@@ -83,6 +83,11 @@ REST takes lists as `technologies=shopify,klaviyo` or repeated params, and CWV a
 - **Email** (`src/mail/mailer.ts`): Loops transactional emails. Without `LOOPS_API_KEY` (or a template's id)
   the email is written to the log instead. The five templates, their env vars, data variables and copy are in
   [docs/emails.md](docs/emails.md).
+- **Analytics** (`src/analytics/`): server-side PostHog events (`user_signed_up`, `mcp_tool_called`,
+  `api_called`, `credits_purchased`, `plan_paid`, `plan_changed`, `plan_canceled`, `payment_refunded`), keyed by
+  account id. Without `POSTHOG_KEY` nothing is sent. Sign-up stores the first visit's UTM tags, referrer and
+  landing page (`site/attribution.js` carries them from the marketing site to the sign-up links), and payment
+  events repeat them. The marketing site counts page views with Fathom (`scripts/site-partials/head.html`).
 - Background jobs run in the web service (`src/jobs.ts`): hourly credit expiry, weekly email-list refresh.
 
 ## Running locally

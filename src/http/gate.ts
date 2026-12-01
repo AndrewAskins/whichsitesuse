@@ -32,6 +32,8 @@ export interface CallInfo {
   ip: string;
   /** Set when the transport already authenticated the credential (MCP does, to answer 401 itself). */
   caller?: Caller;
+  /** The calling program's User-Agent, for analytics. */
+  userAgent?: string;
 }
 
 /** Reads "Bearer wsu_live_..." or a bare key. */
@@ -84,19 +86,51 @@ export async function runOperation(
   try {
     result = await op.run(input, ctx);
   } catch (err) {
-    if (caller && services) void recordUsage(services, caller, op.name, call.channel, 0, input, err);
+    if (caller && services) {
+      void recordUsage(services, caller, op.name, call.channel, 0, input, err);
+      captureCall(services, caller, op.name, call, 0, err);
+    }
     throw err;
   }
 
   let remaining: number | null = caller ? billing.balance : null;
   if (result.credits_used > 0) {
     if (!caller || !services) throw new Error(`${op.name} spent credits without a signed-in caller`);
-    billing.require(result.credits_used);
-    remaining = await charge(services, caller, op.name, call.channel, result.credits_used, input, config);
+    try {
+      billing.require(result.credits_used);
+      remaining = await charge(services, caller, op.name, call.channel, result.credits_used, input, config);
+    } catch (err) {
+      captureCall(services, caller, op.name, call, 0, err);
+      throw err;
+    }
+    captureCall(services, caller, op.name, call, result.credits_used, null);
   } else if (caller && services) {
     void recordUsage(services, caller, op.name, call.channel, 0, input, null);
+    captureCall(services, caller, op.name, call, 0, null);
   }
   return envelope(result, ctx, remaining);
+}
+
+/**
+ * One PostHog event per signed-in call: mcp_tool_called for MCP, api_called for REST. The client is
+ * the app connected over OAuth (its approved name, like "Claude"), or "api_key" for a key.
+ * Anonymous free calls aren't sent: there's no account to tie them to.
+ */
+function captureCall(services: Services, caller: Caller, tool: string, call: CallInfo, credits: number, err: unknown) {
+  const errorCode = err ? (err instanceof OperationError ? err.code : "internal") : null;
+  services.analytics.capture({
+    event: call.channel === "mcp" ? "mcp_tool_called" : "api_called",
+    distinctId: caller.account.id,
+    properties: {
+      tool,
+      error: errorCode !== null,
+      error_code: errorCode,
+      credits_used: credits,
+      client: caller.key.oauth_client_id ? caller.key.name : "api_key",
+      user_agent: call.userAgent?.slice(0, 200) ?? null,
+      trial: isTrial(caller.account),
+    },
+  });
 }
 
 async function identify(credential: string | undefined, services: Services | null): Promise<Caller | null> {

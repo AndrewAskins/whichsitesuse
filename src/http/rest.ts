@@ -16,7 +16,7 @@ export function restRouter(operations: Operation<z.ZodRawShape, unknown>[], deps
         const body = await runOperation(
           op,
           input,
-          { channel: "rest", credential: credentialFrom(req.headers), ip: req.ip ?? "unknown" },
+          { channel: "rest", credential: credentialFrom(req.headers), ip: req.ip ?? "unknown", userAgent: req.get("user-agent") },
           deps,
         );
         if (op.csv && input.format === "csv") {

@@ -34,6 +34,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/styles.css">
+  <!-- Fathom: cookieless page views. attribution.js: carries the first visit's source to sign-up (see the file). -->
+  <script src="https://cdn.usefathom.com/script.js" data-site="HDRWAAHV" defer></script>
+  <script src="/attribution.js" defer></script>
   <script>
     // Theme follows the visitor's system setting. ?theme=light|dark forces one for this page view only (for checking both).
     (function () {
@@ -80,7 +83,7 @@
         <p class="label">Legal</p>
         <h1>Privacy policy</h1>
         <p class="lede">What we collect when you sign up for and use WhichSitesUse, why we collect it, who else handles it, and how to get a copy of it or have it deleted.</p>
-        <p class="lede">Effective November 19, 2026.</p>
+        <p class="lede">Effective December 1, 2026.</p>
       </div>
     </section>
 
@@ -108,7 +111,7 @@
           </div>
           <div class="prose">
             <p>To give you an account we need your email address. To stop people farming the free credits we also record the IP address and a hashed browser fingerprint from your sign-up, and to bill you and show you what you've spent we keep a record of each API call your keys make. Card details go to Stripe and never reach us.</p>
-            <p>We don't sell personal information, we don't run ads, and the marketing site has no analytics or tracking cookies. The website and technology data the service sells is about public websites, not about you.</p>
+            <p>We don't sell personal information and we don't run ads. The marketing site counts visits with Fathom, which sets no cookies and doesn't identify you. To see how the service is used, our servers send PostHog a record of sign-ups, API calls and payments, tied to your account. The website and technology data the service sells is about public websites, not about you.</p>
           </div>
         </div>
       </div>
@@ -145,6 +148,11 @@
               <p>Calls made without a key (the free technology search and counts) are rate limited by IP address. The service keeps that count only in the server's memory and doesn't write the address to the database. The sign-up and sign-in forms count emails per IP address the same way.</p>
             </div>
             <div class="row">
+              <h3>Product analytics</h3>
+              <p>Our servers, not your browser, send PostHog an event when you verify your account, when one of your keys or connected apps makes a call, and when a payment, plan change, cancellation or refund goes through. Each event carries your account ID. The sign-up event also carries your email address and its domain, and the call events carry the tool or endpoint, the app's name or that it was an API key, the calling program's user agent, the credits used and the error code, but not the inputs you sent. Payment events carry what you bought and the amount. We turn off PostHog's IP location lookup for these events. We use them to understand which tools and channels people use and what brings them to the service.</p>
+              <p>When you create an account we also store where you came from: the UTM tags and referring page of your first visit to the marketing site, the page you landed on, and the app that sent you to sign in, if one did. This goes with your account to PostHog too, so we can tell which channels bring paying customers.</p>
+            </div>
+            <div class="row">
               <h3>Payments</h3>
               <p>Payments are handled by Stripe. When you first check out, we create a Stripe customer with your email address and account ID. Stripe collects your card and billing details on its own pages, and we only receive and store your Stripe customer and subscription IDs and what you bought. A checkout link from an agent can be paid by someone other than the account owner, and in that case Stripe collects that person's payment details.</p>
             </div>
@@ -154,7 +162,7 @@
             </div>
             <div class="row">
               <h3>The website</h3>
-              <p>The marketing site at whichsitesuse.com has no analytics and sets no cookies. Its pages, like the account pages, load fonts from Google Fonts, so your browser sends Google its IP address when you visit. A domain you type into the free lookup on the homepage goes to our API to be looked up.</p>
+              <p>The marketing site at whichsitesuse.com sets no cookies. It counts page views with Fathom Analytics, which records the page, the referring site, and your browser, device type and country, without cookies or anything that identifies you across sites. The first time you visit, the site keeps the UTM tags, referring page and landing page in your browser's local storage for 30 days, and adds them to the sign-up and sign-in links so a new account records where it came from. Its pages, like the account pages, load fonts from Google Fonts, so your browser sends Google its IP address when you visit. A domain you type into the free lookup on the homepage goes to our API to be looked up.</p>
             </div>
             <div class="row">
               <h3>Logs</h3>
@@ -188,9 +196,9 @@
             <h2>How we use it, and on what basis</h2>
           </div>
           <div class="prose">
-            <p>We use your information to provide the service you signed up for: your account, sign-in, credits, billing and support. That's the contract between us. We use the sign-up checks, abuse records and usage records to keep the free credits for real new users and to protect the service, which is our legitimate interest in preventing fraud and abuse. We keep billing records because tax and accounting law requires it.</p>
+            <p>We use your information to provide the service you signed up for: your account, sign-in, credits, billing and support. That's the contract between us. We use the sign-up checks, abuse records and usage records to keep the free credits for real new users and to protect the service, which is our legitimate interest in preventing fraud and abuse. We use page view counts, product events and sign-up sources to understand and improve the service and our marketing, which is also our legitimate interest. We keep billing records because tax and accounting law requires it.</p>
             <p>We email you about your account, such as sign-in links and replies to your requests. We don't send marketing email from this service today, and if we start we'll ask first where the law requires it.</p>
-            <p>We don't sell or share your personal information for advertising, and we don't use it to make decisions about you that have legal or similarly significant effects. The free-credit check is automated, and you can ask a person to review it from the <a href="https://api.whichsitesuse.com/request-credits">free-credit request page</a>. Where the GDPR applies, we rely on performing our contract with you to run your account, on our legitimate interest in preventing fraud and abuse for the sign-up checks, and on legal obligations for billing records.</p>
+            <p>We don't sell or share your personal information for advertising, and we don't use it to make decisions about you that have legal or similarly significant effects. The free-credit check is automated, and you can ask a person to review it from the <a href="https://api.whichsitesuse.com/request-credits">free-credit request page</a>. Where the GDPR applies, we rely on performing our contract with you to run your account, on our legitimate interest in preventing fraud and abuse for the sign-up checks, on our legitimate interest in improving the service for analytics, and on legal obligations for billing records.</p>
           </div>
         </div>
       </div>
@@ -213,6 +221,8 @@
                   <tr><td>Stripe</td><td>Payments, invoices and the billing portal</td><td>Email, account ID, payment details you give Stripe</td></tr>
                   <tr><td>Loops</td><td>Sending account emails: verification, sign-in and free-credit request answers</td><td>Email address and the contents of each email</td></tr>
                   <tr><td>Cloudflare</td><td>The Turnstile bot check on sign-up, and storage (R2) for the monthly website dataset</td><td>IP address and browser data for Turnstile; the dataset holds no account data</td></tr>
+                  <tr><td>Fathom Analytics</td><td>Counting page views on the marketing site</td><td>None that identifies you; Fathom doesn't use cookies or store IP addresses</td></tr>
+                  <tr><td>PostHog</td><td>Product analytics: sign-ups, API calls and payments</td><td>Account ID, email address and domain, sign-up source, call and payment events</td></tr>
                   <tr><td>Google</td><td>BigQuery and Cloud Storage to build the dataset from public data, and Google Fonts</td><td>No account data; your IP address when your browser loads fonts</td></tr>
                 </tbody>
               </table>
@@ -232,7 +242,7 @@
           </div>
           <div class="prose">
             <p>Some things expire on their own: a sign-up link after 24 hours, a sign-in link after 30 minutes, a signed-in session after 30 days and a checkout link from an agent after 7 days. For connected apps, an authorization code expires after 10 minutes, an access token after an hour and a refresh token after 90 days, and each refresh replaces the old token.</p>
-            <p>We keep your account, keys, connected apps and credit history for as long as the account is open, and delete them within 30 days after you ask us to close it. We keep usage records for 12 months, sign-up check and abuse records for 24 months, and billing records for 7 years to meet tax rules. Free-credit decisions are kept for as long as we need to stop the same person claiming them twice, which is up to 3 years after the account is closed.</p>
+            <p>We keep your account, keys, connected apps, credit history and product events in PostHog for as long as the account is open, and delete them within 30 days after you ask us to close it. We keep usage records for 12 months, sign-up check and abuse records for 24 months, and billing records for 7 years to meet tax rules. Free-credit decisions are kept for as long as we need to stop the same person claiming them twice, which is up to 3 years after the account is closed.</p>
           </div>
         </div>
       </div>
@@ -259,7 +269,7 @@
         <div class="split">
           <div class="section-head">
             <h2>Cookies</h2>
-            <p class="intro">The marketing site sets none. The sign-up, sign-in, account and app consent pages set two, both needed for those pages to work, and none for analytics or ads.</p>
+            <p class="intro">The marketing site sets none, though it keeps your first visit's source in local storage as described above. The sign-up, sign-in, account and app consent pages set two, both needed for those pages to work, and none for analytics or ads.</p>
           </div>
           <div>
             <div class="table-wrap">

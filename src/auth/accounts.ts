@@ -1,4 +1,5 @@
 import type { Db, DbClient } from "../db/pool.js";
+import type { Attribution } from "../analytics/attribution.js";
 import type { PlanId } from "../billing/plans.js";
 import { randomToken, sha256 } from "./tokens.js";
 
@@ -17,6 +18,8 @@ export interface Account {
   stripe_subscription_id: string | null;
   first_paid_at: Date | null;
   is_admin: boolean;
+  /** Where the account came from, recorded when it was created. */
+  signup_attribution: Attribution | null;
   created_at: Date;
 }
 
@@ -34,7 +37,7 @@ export interface ApiKey {
 }
 
 const ACCOUNT_COLS = `id, email, email_normalized, email_domain, email_verified_at, status, suspended_reason,
-  plan, plan_status, plan_renews_at, stripe_customer_id, stripe_subscription_id, first_paid_at, is_admin, created_at`;
+  plan, plan_status, plan_renews_at, stripe_customer_id, stripe_subscription_id, first_paid_at, is_admin, signup_attribution, created_at`;
 const KEY_COLS = `id, account_id, name, prefix, monthly_credit_cap, oauth_client_id, last_used_at, revoked_at, created_at`;
 
 /** Keys look like wsu_live_<random>. The prefix shown in the dashboard is the first 12 characters. */
@@ -82,11 +85,13 @@ export class Accounts {
     domain: string;
     ip?: string | null;
     fingerprintHash?: string | null;
+    attribution?: Attribution | null;
   }): Promise<Account> {
+    const attribution = input.attribution && Object.keys(input.attribution).length ? JSON.stringify(input.attribution) : null;
     const { rows } = await this.db.query<Account>(
-      `INSERT INTO accounts (email, email_normalized, email_domain, signup_ip, signup_fingerprint_hash)
-       VALUES ($1, $2, $3, $4, $5) RETURNING ${ACCOUNT_COLS}`,
-      [input.email, input.normalized, input.domain, input.ip ?? null, input.fingerprintHash ?? null],
+      `INSERT INTO accounts (email, email_normalized, email_domain, signup_ip, signup_fingerprint_hash, signup_attribution)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING ${ACCOUNT_COLS}`,
+      [input.email, input.normalized, input.domain, input.ip ?? null, input.fingerprintHash ?? null, attribution],
     );
     return rows[0]!;
   }

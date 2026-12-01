@@ -174,7 +174,7 @@ export async function supportEmailText(
     "Account:",
     `- Plan: ${plan}`,
     `- Credits: ${balance.total.toLocaleString("en-US")} (plan ${balance.plan.toLocaleString("en-US")}, top-up ${balance.topup.toLocaleString("en-US")}, free ${balance.trial.toLocaleString("en-US")})`,
-    `- Has paid: ${isTrial(account) ? "no (trial limits apply)" : "yes"}`,
+    `- Trial limits: ${isTrial(account) ? "yes (never paid, no active plan)" : "no"}`,
     `- Status: ${account.status}${account.suspended_reason ? ` (${account.suspended_reason})` : ""}`,
     `- Signed up: ${day(account.created_at)}`,
     `- Account id: ${account.id}`,

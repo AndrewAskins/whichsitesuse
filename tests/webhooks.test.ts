@@ -3,6 +3,7 @@ import type { Server } from "node:http";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
 import { releaseWithheldGrant } from "../src/auth/freeGrant.js";
+import { isTrial } from "../src/auth/accounts.js";
 import { PLANS, TOPUP } from "../src/billing/plans.js";
 import type { Services } from "../src/services.js";
 import { createTestDb, makeAccount, TEST_DATABASE_URL, type TestDb } from "./helpers/db.js";
@@ -221,6 +222,18 @@ describe.skipIf(!TEST_DATABASE_URL)("Stripe webhooks", () => {
     expect((await balance(account.id)).plan).toBe(PLANS.starter.monthlyCredits);
     expect((await accountRow(account.id)).first_paid_at).toBeNull();
     expect(releaseWithheldGrant).not.toHaveBeenCalled();
+  });
+
+  it("lifts the trial limits for a plan given at $0 while it is active", async () => {
+    const { account } = await makeAccount(t.services, "comped@acme.test");
+    const end = Math.floor(Date.now() / 1000) + 30 * 86400;
+    await send(event("invoice.paid", invoice({ id: "in_comped", accountId: account.id, price: PRICE.scale, periodEnd: end, sub: "sub_comped", amountPaid: 0 })));
+    await t.db.query(`UPDATE accounts SET plan_status = 'active' WHERE id = $1`, [account.id]);
+    const row = await accountRow(account.id);
+    expect(row.first_paid_at).toBeNull();
+    expect(isTrial(row)).toBe(false);
+    expect(isTrial({ ...row, plan_status: "canceled" })).toBe(true);
+    expect(isTrial({ ...row, plan: "none" })).toBe(true);
   });
 
   it("tracks subscription updates and cancellation", async () => {

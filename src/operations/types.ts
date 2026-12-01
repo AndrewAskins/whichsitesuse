@@ -34,6 +34,8 @@ export interface OperationContext {
   billing: Billing;
   /** App database services, or null when the service runs without DATABASE_URL. */
   services: Services | null;
+  /** Which door the call came through; unset in unit tests that call run() directly. */
+  channel?: "mcp" | "rest";
 }
 
 export interface OperationResult<T> {

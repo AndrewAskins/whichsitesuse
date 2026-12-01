@@ -86,6 +86,12 @@ const schema = z.object({
   // Comma-separated emails that become admins when they verify, and where abuse alerts go.
   ADMIN_EMAILS: z.string().default(""),
   ADMIN_ALERT_EMAIL: z.string().optional(),
+  // Where support requests from the account page and the contact_support tool go, and the address
+  // the help page shows for email. The same address the terms and privacy pages give.
+  SUPPORT_EMAIL: z.preprocess(
+    (v) => (typeof v === "string" && v.trim() === "" ? undefined : v),
+    z.string().email().default("andrew@discoshrimp.lol"),
+  ),
   // Alert when more free grants than this go out in one UTC day.
   ALERT_GRANTS_PER_DAY: z.coerce.number().int().positive().default(25),
 });

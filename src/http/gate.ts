@@ -80,7 +80,7 @@ export async function runOperation(
   }
 
   const billing = caller && services ? await billingFor(caller, input, services, config) : noBilling(config);
-  const ctx: OperationContext = { config, snapshot: deps.getSnapshot(), caller, billing, services };
+  const ctx: OperationContext = { config, snapshot: deps.getSnapshot(), caller, billing, services, channel: call.channel };
 
   let result;
   try {

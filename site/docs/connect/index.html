@@ -96,6 +96,7 @@
           <a href="/docs/api/lookup-domain/"><code>lookup_domain</code></a>
           <a href="/docs/api/get-balance/"><code>get_balance</code></a>
           <a href="/docs/api/buy-credits/"><code>buy_credits</code></a>
+          <a href="/docs/api/contact-support/"><code>contact_support</code></a>
           <p class="label">Account</p>
           <a href="/docs/credits/">Credits and billing</a>
           <a href="/docs/errors/">Errors and limits</a>
@@ -118,7 +119,7 @@
         <p>Go to Customize, then Connectors, choose Add and then Add custom connector. Name it WhichSitesUse, enter <code>https://api.whichsitesuse.com/mcp</code> as the server URL and click Continue. Keep the sign-in option Claude detects, and if the dialog asks how Claude identifies itself under OAuth client, keep Use Claude's published identity. Click Add, then Connect, and approve the connection on our consent page. On a Free plan this uses your one custom connector.</p>
         <p>On Team and Enterprise plans, an Owner adds the connector under Organization settings, then Connectors, and each member then connects it from Customize, then Connectors, signing in with their own WhichSitesUse account (<a href="https://claude.com/docs/connectors/custom/add-unlisted">Anthropic's custom connector docs</a>, checked November 2026). Claude Desktop uses the connectors on your claude.ai account, so there's nothing separate to set up there.</p>
         <h2 id="chatgpt">ChatGPT</h2>
-        <p>Custom MCP servers work on ChatGPT on the web, and which plans get them is up to OpenAI. As of November 2026, Business and Enterprise/Edu workspaces get full MCP support, Pro users can connect custom servers with read-only tools, and on Business only admins and owners can add one (<a href="https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt">OpenAI's help article</a>). Read-only access covers every tool except <code>buy_credits</code>, which ChatGPT treats as a write action because it creates a checkout link.</p>
+        <p>Custom MCP servers work on ChatGPT on the web, and which plans get them is up to OpenAI. As of November 2026, Business and Enterprise/Edu workspaces get full MCP support, Pro users can connect custom servers with read-only tools, and on Business only admins and owners can add one (<a href="https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt">OpenAI's help article</a>). Read-only access covers every tool except <code>buy_credits</code> and <code>contact_support</code>, which ChatGPT treats as write actions because one creates a checkout link and the other sends a message.</p>
         <ol>
         <li>Go to <a href="https://chatgpt.com/plugins">ChatGPT Plugins</a>, select the plus button, then Add custom MCP server.</li>
         <li>Enter WhichSitesUse as the name and, under Connection, <code>https://api.whichsitesuse.com/mcp</code> as the server URL.</li>
@@ -126,7 +127,7 @@
         <li>Review the risk warning, tick I understand and want to continue, then select Create as a plugin and approve the connection on our consent page.</li>
         <li>Install the plugin, start a new conversation, type @ and pick WhichSitesUse.</li>
         </ol>
-        <p class="note">Steps from <a href="https://developers.openai.com/api/docs/guides/custom-mcp-server">OpenAI's custom MCP server guide</a>, checked November 2026. ChatGPT asks you to confirm write actions, so expect a prompt before <code>buy_credits</code> runs.</p>
+        <p class="note">Steps from <a href="https://developers.openai.com/api/docs/guides/custom-mcp-server">OpenAI's custom MCP server guide</a>, checked November 2026. ChatGPT asks you to confirm write actions, so expect a prompt before <code>buy_credits</code> or <code>contact_support</code> runs.</p>
         <h2 id="claude-code">Claude Code</h2>
         <p>Add the server from your terminal, then sign in. The login command prints or opens our sign-in page, and running <code>/mcp</code> inside Claude Code does the same. Leave out <code>--scope user</code> to add the server to the current project only.</p>
 <pre data-lang="bash"><code>claude mcp add --transport http --scope user whichsitesuse https://api.whichsitesuse.com/mcp

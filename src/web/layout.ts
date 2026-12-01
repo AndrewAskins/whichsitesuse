@@ -51,7 +51,9 @@ header.top{display:flex;justify-content:space-between;align-items:center;max-wid
 header.top a{color:var(--ink);text-decoration:none}
 .brand{display:block;line-height:0;padding:6px 0}.brand img{display:block;height:20px;width:auto}
 @media (max-width:400px){.brand img{height:17px}}
-nav a{font:500 13px "JetBrains Mono",ui-monospace,monospace;margin-left:16px}
+nav{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:6px 16px}
+nav a{font:500 13px "JetBrains Mono",ui-monospace,monospace}
+@media (max-width:420px){header.top{gap:12px}nav{gap:6px 12px}}
 h1{font:700 40px/1.05 "JetBrains Mono",ui-monospace,monospace;letter-spacing:-.045em;margin:0 0 24px}
 h2{font:700 22px/1.1 "JetBrains Mono",ui-monospace,monospace;letter-spacing:-.03em;margin:48px 0 16px}
 .mark{background:var(--moon);color:#0B0B0B;padding:0 .15em}
@@ -89,6 +91,11 @@ button.primary{background:var(--moon);color:#0B0B0B;border-color:#0B0B0B;font-we
 .topup select{width:auto;max-width:100%}
 .plan .credits{font-size:14px}
 .stat .label{display:block;line-height:1.35}
+.help-form select,.help-form textarea{max-width:640px}
+.help-form button{display:block}
+.help-form textarea{min-height:160px;font:15px/1.5 Geist,ui-sans-serif,system-ui,sans-serif;resize:vertical}
+.help-links{padding-left:20px}.help-links li{margin:6px 0}
+.notice b,main p b{overflow-wrap:anywhere}
 .buy.quiet{border:1.5px solid var(--line);padding:0;margin:24px 0}
 .buy.quiet summary{cursor:pointer;padding:14px 16px;font:500 13px "JetBrains Mono",ui-monospace,monospace;color:var(--muted)}
 .buy.quiet summary:hover,.buy.quiet[open] summary{color:var(--ink)}
@@ -130,8 +137,8 @@ export function page({ title, body, signedIn, isAdmin, head }: PageOptions): str
 <header class="top"><a class="brand" href="${SITE_ORIGIN}/" aria-label="WhichSitesUse home"><picture><source srcset="${LOGO.dark}" media="(prefers-color-scheme: dark)"><img src="${LOGO.light}" alt="WhichSitesUse" width="173" height="20"></picture></a>
 <nav>${
     signedIn
-      ? html`<a href="/account">account</a>${isAdmin ? html`<a href="/admin">admin</a>` : ""}<form class="inline" method="post" action="/logout"><button class="secondary small" style="margin-left:16px">sign out</button></form>`
-      : html`<a href="/login">sign in</a>`
+      ? html`<a href="/account">account</a><a href="/help">help</a>${isAdmin ? html`<a href="/admin">admin</a>` : ""}<form class="inline" method="post" action="/logout"><button class="secondary small">sign out</button></form>`
+      : html`<a href="/help">help</a><a href="/login">sign in</a>`
   }</nav></header>
 <main>${body}</main></body></html>`}`;
 }

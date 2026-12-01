@@ -84,10 +84,10 @@ describe("MCP over Streamable HTTP", () => {
 
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name)).toEqual(operations.map((o) => o.name));
-    // Directories read these: nothing is destructive, and only buy_credits isn't read-only.
+    // Directories read these: nothing is destructive, and only buy_credits and contact_support aren't read-only.
     for (const tool of tools) {
       expect(tool.annotations?.destructiveHint).toBe(false);
-      expect(tool.annotations?.readOnlyHint).toBe(tool.name !== "buy_credits");
+      expect(tool.annotations?.readOnlyHint).toBe(!["buy_credits", "contact_support"].includes(tool.name));
     }
 
     const result = await client.callTool({ name: "find_technologies", arguments: { q: "wordpress" } });

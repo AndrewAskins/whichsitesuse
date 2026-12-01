@@ -1,4 +1,5 @@
 import { buyCredits } from "./buyCredits.js";
+import { contactSupport } from "./contactSupport.js";
 import { countSites } from "./countSites.js";
 import { findTechnologies } from "./findTechnologies.js";
 import { getBalance } from "./getBalance.js";
@@ -15,4 +16,5 @@ export const operations: Operation<any, any>[] = [
   lookupDomain,
   getBalance,
   buyCredits,
+  contactSupport,
 ];

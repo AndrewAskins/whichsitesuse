@@ -5,22 +5,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <!-- @meta -->
   <title>API Requests and Responses | WhichSitesUse Docs</title>
-  <meta name="description" content="How WhichSitesUse requests work over MCP and REST: the six operations and their costs, how inputs are passed, and the response envelope.">
+  <meta name="description" content="How WhichSitesUse requests work over MCP and REST: the seven operations and their costs, how inputs are passed, and the response envelope.">
   <link rel="canonical" href="https://whichsitesuse.com/docs/api/">
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="WhichSitesUse">
   <meta property="og:url" content="https://whichsitesuse.com/docs/api/">
   <meta property="og:title" content="API Requests and Responses">
-  <meta property="og:description" content="How WhichSitesUse requests work over MCP and REST: the six operations and their costs, how inputs are passed, and the response envelope.">
+  <meta property="og:description" content="How WhichSitesUse requests work over MCP and REST: the seven operations and their costs, how inputs are passed, and the response envelope.">
   <meta property="og:image" content="https://whichsitesuse.com/og/docs-api.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Requests and responses, on a WhichSitesUse card">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="API Requests and Responses">
-  <meta name="twitter:description" content="How WhichSitesUse requests work over MCP and REST: the six operations and their costs, how inputs are passed, and the response envelope.">
+  <meta name="twitter:description" content="How WhichSitesUse requests work over MCP and REST: the seven operations and their costs, how inputs are passed, and the response envelope.">
   <meta name="twitter:image" content="https://whichsitesuse.com/og/docs-api.png">
-  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://whichsitesuse.com/#organization","name":"WhichSitesUse","url":"https://whichsitesuse.com/","logo":"https://whichsitesuse.com/assets/apple-touch-icon-180.png","parentOrganization":{"@type":"Organization","name":"Disco Shrimp Company, LLC"}},{"@type":"WebSite","@id":"https://whichsitesuse.com/#website","name":"WhichSitesUse","url":"https://whichsitesuse.com/","publisher":{"@id":"https://whichsitesuse.com/#organization"}},{"@type":"WebPage","@id":"https://whichsitesuse.com/docs/api/#webpage","url":"https://whichsitesuse.com/docs/api/","name":"API Requests and Responses","description":"How WhichSitesUse requests work over MCP and REST: the six operations and their costs, how inputs are passed, and the response envelope.","isPartOf":{"@id":"https://whichsitesuse.com/#website"},"dateModified":"2026-11-23","primaryImageOfPage":{"@type":"ImageObject","url":"https://whichsitesuse.com/og/docs-api.png","width":1200,"height":630}},{"@type":"TechArticle","@id":"https://whichsitesuse.com/docs/api/#article","headline":"API Requests and Responses","description":"How WhichSitesUse requests work over MCP and REST: the six operations and their costs, how inputs are passed, and the response envelope.","url":"https://whichsitesuse.com/docs/api/","mainEntityOfPage":{"@id":"https://whichsitesuse.com/docs/api/#webpage"},"inLanguage":"en","dateModified":"2026-11-23","image":"https://whichsitesuse.com/og/docs-api.png","author":{"@id":"https://whichsitesuse.com/#organization"},"publisher":{"@id":"https://whichsitesuse.com/#organization"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://whichsitesuse.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://whichsitesuse.com/docs/"},{"@type":"ListItem","position":3,"name":"API reference"}]}]}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://whichsitesuse.com/#organization","name":"WhichSitesUse","url":"https://whichsitesuse.com/","logo":"https://whichsitesuse.com/assets/apple-touch-icon-180.png","parentOrganization":{"@type":"Organization","name":"Disco Shrimp Company, LLC"}},{"@type":"WebSite","@id":"https://whichsitesuse.com/#website","name":"WhichSitesUse","url":"https://whichsitesuse.com/","publisher":{"@id":"https://whichsitesuse.com/#organization"}},{"@type":"WebPage","@id":"https://whichsitesuse.com/docs/api/#webpage","url":"https://whichsitesuse.com/docs/api/","name":"API Requests and Responses","description":"How WhichSitesUse requests work over MCP and REST: the seven operations and their costs, how inputs are passed, and the response envelope.","isPartOf":{"@id":"https://whichsitesuse.com/#website"},"dateModified":"2026-11-23","primaryImageOfPage":{"@type":"ImageObject","url":"https://whichsitesuse.com/og/docs-api.png","width":1200,"height":630}},{"@type":"TechArticle","@id":"https://whichsitesuse.com/docs/api/#article","headline":"API Requests and Responses","description":"How WhichSitesUse requests work over MCP and REST: the seven operations and their costs, how inputs are passed, and the response envelope.","url":"https://whichsitesuse.com/docs/api/","mainEntityOfPage":{"@id":"https://whichsitesuse.com/docs/api/#webpage"},"inLanguage":"en","dateModified":"2026-11-23","image":"https://whichsitesuse.com/og/docs-api.png","author":{"@id":"https://whichsitesuse.com/#organization"},"publisher":{"@id":"https://whichsitesuse.com/#organization"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://whichsitesuse.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://whichsitesuse.com/docs/"},{"@type":"ListItem","position":3,"name":"API reference"}]}]}</script>
   <!-- @end meta -->
 
   <!-- @partial head -->
@@ -96,6 +96,7 @@
           <a href="/docs/api/lookup-domain/"><code>lookup_domain</code></a>
           <a href="/docs/api/get-balance/"><code>get_balance</code></a>
           <a href="/docs/api/buy-credits/"><code>buy_credits</code></a>
+          <a href="/docs/api/contact-support/"><code>contact_support</code></a>
           <p class="label">Account</p>
           <a href="/docs/credits/">Credits and billing</a>
           <a href="/docs/errors/">Errors and limits</a>
@@ -122,12 +123,13 @@
         <tr><td><a href="/docs/api/lookup-domain/">lookup_domain</a></td><td>GET /v1/domains/:domain</td><td>2 credits, free when not covered</td><td>Yes</td></tr>
         <tr><td><a href="/docs/api/get-balance/">get_balance</a></td><td>GET /v1/balance</td><td>Free</td><td>Yes</td></tr>
         <tr><td><a href="/docs/api/buy-credits/">buy_credits</a></td><td>POST /v1/checkout</td><td>Free to call</td><td>Yes</td></tr>
+        <tr><td><a href="/docs/api/contact-support/">contact_support</a></td><td>POST /v1/support</td><td>Free</td><td>Yes</td></tr>
         </tbody>
         </table>
         </div>
         <p class="note">REST paths are relative to <code>https://api.whichsitesuse.com</code>. Over MCP every tool needs you signed in; over REST the two free search tools also answer without a key.</p>
         <h2 id="inputs">Inputs</h2>
-        <p>On REST, GET operations take their inputs as query parameters and <code>/v1/checkout</code> takes a JSON body. List inputs can be comma-separated (<code>technologies=shopify,klaviyo</code>) or repeated (<code>technologies=shopify&amp;technologies=klaviyo</code>). Over MCP, pass real arrays and objects.</p>
+        <p>On REST, GET operations take their inputs as query parameters and the POST operations (<code>/v1/checkout</code>, <code>/v1/support</code>) take a JSON body. List inputs can be comma-separated (<code>technologies=shopify,klaviyo</code>) or repeated (<code>technologies=shopify&amp;technologies=klaviyo</code>). Over MCP, pass real arrays and objects.</p>
         <h2 id="the-response-envelope">The response envelope</h2>
         <p>Every successful response, MCP or REST, wraps the result in the same envelope. Over MCP it comes back as the tool's structured content and as JSON text. Keep the attribution line when you publish results.</p>
 <pre data-lang="json"><code>{

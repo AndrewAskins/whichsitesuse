@@ -80,7 +80,7 @@ REST takes lists as `technologies=shopify,klaviyo` or repeated params, and CWV a
   accounts on, `/mcp` answers 401 with `WWW-Authenticate` until it gets an OAuth token or API key; REST free
   tools stay anonymous.
 - **Pages**: `/signup`, `/login`, `/account` (balance, API keys and caps, buy), `/help` (support form, or the
-  support address when signed out), `/request-credits`, `/admin`
+  support address when signed out), `/request-credits`, `/admin` (with a Support tab, `/admin/support`, for help requests)
   (abuse dashboard, request review, revoke and suspend). Accounts in `ADMIN_EMAILS` become admins when they verify.
 - **Email** (`src/mail/mailer.ts`): Loops transactional emails. Without `LOOPS_API_KEY` (or a template's id)
   the email is written to the log instead. The six templates, their env vars, data variables and copy are in

@@ -96,6 +96,10 @@ button.primary{background:var(--moon);color:#0B0B0B;border-color:#0B0B0B;font-we
 .help-form textarea{min-height:160px;font:15px/1.5 Geist,ui-sans-serif,system-ui,sans-serif;resize:vertical}
 .help-links{padding-left:20px}.help-links li{margin:6px 0}
 .notice b,main p b{overflow-wrap:anywhere}
+.support .message{white-space:pre-wrap;overflow-wrap:anywhere}
+.support.done{border-color:var(--line)}.support.done .message{color:var(--muted)}
+.support .row{align-items:center}.support .row .button,.support .row button{margin-top:0}
+.support p.mono{overflow-wrap:anywhere;font-size:13px}
 .buy.quiet{border:1.5px solid var(--line);padding:0;margin:24px 0}
 .buy.quiet summary{cursor:pointer;padding:14px 16px;font:500 13px "JetBrains Mono",ui-monospace,monospace;color:var(--muted)}
 .buy.quiet summary:hover,.buy.quiet[open] summary{color:var(--ink)}

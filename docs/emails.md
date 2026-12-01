@@ -18,7 +18,7 @@ service; Loops refuses a send that leaves out a data variable the template uses.
 | Free credits approved | `credits-approved.mjml` | Your free WhichSitesUse credits are in | `credits`, `accountUrl` | `LOOPS_TEMPLATE_CREDITS_APPROVED` |
 | Free credits denied | `credits-denied.mjml` | About your WhichSitesUse credit request | `accountUrl` | `LOOPS_TEMPLATE_CREDITS_DENIED` |
 | Admin alert | `admin-alert.mjml` | [WhichSitesUse] {subject} | `subject`, `text` | `LOOPS_TEMPLATE_ADMIN_ALERT` |
-| Support request | `support.mjml` | [WhichSitesUse] {subject} | `subject`, `text`, `replyTo` | `LOOPS_TEMPLATE_SUPPORT` |
+| Support request | `support.mjml` | [WhichSitesUse] {subject} | `subject`, `replyTo`, `email`, `summary`, `requestId`; arrays `message[].line`, `details[].label`/`.value`, `errors[].line` | `LOOPS_TEMPLATE_SUPPORT` |
 
 The admin alert goes to `ADMIN_ALERT_EMAIL` when free grants in a day pass `ALERT_GRANTS_PER_DAY`,
 one network gets more than two grants in a week, or billing needs a look (a refund of spent
@@ -27,3 +27,6 @@ credits, a dispute, a second subscription).
 The support request goes to `SUPPORT_EMAIL` from the `/help` form and the `contact_support` tool, with Reply-To
 set to the customer. Until `LOOPS_TEMPLATE_SUPPORT` is set, it goes out with the admin-alert template instead, and
 replies then reach Andrew rather than the customer.
+
+The support request's message, account details and errors are Loops arrays (`<loops-array>` in its MJML), one block
+per line, because Loops and mail clients collapse newlines inside a single data variable.

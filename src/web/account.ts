@@ -83,7 +83,10 @@ ${ledger.length
   ? html`<table><tr><th>Date</th><th>What</th><th>Credits</th></tr>${ledger.map(
       (r) => html`<tr><td>${fmtDate(r.created_at)}</td><td>${r.note ?? r.kind}</td><td class="mono">${r.amount > 0 ? "+" : ""}${fmtNum(r.amount)}</td></tr>`,
     )}</table>`
-  : html`<p class="muted">Nothing yet.</p>`}`,
+  : html`<p class="muted">Nothing yet.</p>`}
+
+<h2>Need help?</h2>
+<p>Questions about billing, keys or a result that looks wrong? <a href="/help">Send us a message</a> and we'll reply by email, or write to <a href="mailto:${services.config.SUPPORT_EMAIL}">${services.config.SUPPORT_EMAIL}</a>.</p>`,
       }),
     );
   };

@@ -39,6 +39,7 @@ REST, so the two can't drift. Every response carries `meta.crawl_date`,
 | `lookup_domain` | `GET /v1/domains/:domain` | 2 credits; free when the domain isn't covered |
 | `get_balance` | `GET /v1/balance` | free (signed in) |
 | `buy_credits` | `POST /v1/checkout` | free (signed in); returns a checkout link a human pays |
+| `contact_support` | `POST /v1/support` | free (signed in); emails support with the account attached |
 
 `count_sites` and `search_sites` share one filter (`src/operations/siteFilters.ts`).
 REST takes lists as `technologies=shopify,klaviyo` or repeated params, and CWV as `cwv=lcp:pass,cls:fail`.
@@ -78,16 +79,21 @@ REST takes lists as `technologies=shopify,klaviyo` or repeated params, and CWV a
   An approved app is stored as an `api_keys` row, so caps, usage and revocation work as for keys. With
   accounts on, `/mcp` answers 401 with `WWW-Authenticate` until it gets an OAuth token or API key; REST free
   tools stay anonymous.
-- **Pages**: `/signup`, `/login`, `/account` (balance, API keys and caps, buy), `/request-credits`, `/admin`
+- **Pages**: `/signup`, `/login`, `/account` (balance, API keys and caps, buy), `/help` (support form, or the
+  support address when signed out), `/request-credits`, `/admin`
   (abuse dashboard, request review, revoke and suspend). Accounts in `ADMIN_EMAILS` become admins when they verify.
 - **Email** (`src/mail/mailer.ts`): Loops transactional emails. Without `LOOPS_API_KEY` (or a template's id)
-  the email is written to the log instead. The five templates, their env vars, data variables and copy are in
+  the email is written to the log instead. The six templates, their env vars, data variables and copy are in
   [docs/emails.md](docs/emails.md).
 - **Analytics** (`src/analytics/`): server-side PostHog events (`user_signed_up`, `mcp_tool_called`,
   `api_called`, `credits_purchased`, `plan_paid`, `plan_changed`, `plan_canceled`, `payment_refunded`), keyed by
   account id. Without `POSTHOG_KEY` nothing is sent. Sign-up stores the first visit's UTM tags, referrer and
   landing page (`site/attribution.js` carries them from the marketing site to the sign-up links), and payment
   events repeat them. The marketing site counts page views with Fathom (`scripts/site-partials/head.html`).
+- **Support** (`src/support/requests.ts`): the `/help` form and the `contact_support` tool store a row in
+  `support_requests` and email `SUPPORT_EMAIL` (Reply-To the customer, via the support template; the admin-alert
+  template until that is set), with the account's plan, credits and
+  last week's errors. 3 an hour and 10 a day per account; a repeat of the same message within a day isn't re-sent.
 - Background jobs run in the web service (`src/jobs.ts`): hourly credit expiry, weekly email-list refresh.
 
 ## Running locally

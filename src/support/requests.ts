@@ -1,0 +1,192 @@
+import { isTrial, type Account } from "../auth/accounts.js";
+import { PLANS } from "../billing/plans.js";
+import type { Config } from "../config.js";
+import { log } from "../log.js";
+import { SITE_ORIGIN } from "../seo/config.js";
+import type { Services } from "../services.js";
+
+/**
+ * Support requests, from the help form on the account pages and from the contact_support
+ * tool. Each one is stored, then emailed to SUPPORT_EMAIL with the account's context (email,
+ * plan, credits, recent errors) so nobody has to ask who they are. It goes out with the support
+ * Loops template (Reply-To set to the customer), or the admin-alert one until that is configured.
+ */
+
+export const SUPPORT_TOPICS = ["billing", "account", "data", "bug", "other"] as const;
+export type SupportTopic = (typeof SUPPORT_TOPICS)[number];
+
+export const TOPIC_LABELS: Record<SupportTopic, string> = {
+  billing: "Billing or credits",
+  account: "Account or API keys",
+  data: "The data (a missing or wrong result)",
+  bug: "Something's broken",
+  other: "Something else",
+};
+
+/** Per account, across the help form and the tool, so an agent in a loop can't flood the inbox. */
+export const SUPPORT_LIMITS = {
+  minChars: 10,
+  maxChars: 4000,
+  perHour: 3,
+  perDay: 10,
+} as const;
+
+export type SupportSource = "portal" | "mcp" | "api";
+
+export class SupportError extends Error {
+  constructor(
+    readonly code: "invalid_input" | "rate_limited" | "unavailable",
+    message: string,
+    readonly retryAfterSeconds?: number,
+  ) {
+    super(message);
+  }
+}
+
+export interface SupportRequest {
+  account: Account;
+  message: string;
+  topic?: SupportTopic;
+  source: SupportSource;
+  /** The app that sent it: an OAuth client's name or the API key's name. */
+  client?: string | null;
+}
+
+export interface SupportResult {
+  id: string;
+  /** True when the same message was already sent in the last day; nothing new was emailed. */
+  duplicate: boolean;
+}
+
+/** Where to get help, for the help page, tool results and errors. One source for the links. */
+export function supportLinks(config: Config) {
+  return {
+    email: config.SUPPORT_EMAIL,
+    help_url: `${config.PUBLIC_BASE_URL}/help`,
+    docs_url: `${SITE_ORIGIN}/docs/`,
+    errors_url: `${SITE_ORIGIN}/docs/errors/`,
+  };
+}
+
+/** Checks the limits, stores the request and emails it. Throws SupportError when it can't. */
+export async function sendSupportRequest(services: Services, req: SupportRequest): Promise<SupportResult> {
+  const message = req.message.trim();
+  if (message.length < SUPPORT_LIMITS.minChars) {
+    throw new SupportError("invalid_input", `Write a little more (at least ${SUPPORT_LIMITS.minChars} characters) so we know what's wrong.`);
+  }
+  if (message.length > SUPPORT_LIMITS.maxChars) {
+    throw new SupportError("invalid_input", `Keep it under ${SUPPORT_LIMITS.maxChars.toLocaleString("en-US")} characters.`);
+  }
+  const topic: SupportTopic = req.topic ?? "other";
+  const { account } = req;
+
+  const { rows: recent } = await services.db.query<{ last_hour: number; last_day: number; oldest_hour: Date | null; oldest_day: Date | null; same: string | null }>(
+    `SELECT count(*) FILTER (WHERE created_at > now() - interval '1 hour')::int AS last_hour,
+            count(*)::int AS last_day,
+            min(created_at) FILTER (WHERE created_at > now() - interval '1 hour') AS oldest_hour,
+            min(created_at) AS oldest_day,
+            (array_agg(id::text ORDER BY created_at DESC) FILTER (WHERE status = 'sent' AND message = $2))[1] AS same
+       FROM support_requests
+      WHERE account_id = $1 AND created_at > now() - interval '1 day'`,
+    [account.id, message],
+  );
+  const r = recent[0]!;
+  // A repeat (an agent retrying, a double submit) is answered as sent, without a second email.
+  if (r.same) return { id: r.same, duplicate: true };
+  if (r.last_hour >= SUPPORT_LIMITS.perHour || r.last_day >= SUPPORT_LIMITS.perDay) {
+    const hourly = r.last_hour >= SUPPORT_LIMITS.perHour;
+    const oldest = new Date((hourly ? r.oldest_hour : r.oldest_day) ?? Date.now());
+    const wait = Math.max(60, Math.ceil((oldest.getTime() + (hourly ? 3600_000 : 86400_000) - Date.now()) / 1000));
+    throw new SupportError(
+      "rate_limited",
+      `You've sent ${hourly ? `${SUPPORT_LIMITS.perHour} requests in the last hour` : `${SUPPORT_LIMITS.perDay} requests today`}. ` +
+        `We have them and will reply by email. For anything new, write to ${services.config.SUPPORT_EMAIL}.`,
+      wait,
+    );
+  }
+
+  const { rows } = await services.db.query<{ id: string }>(
+    `INSERT INTO support_requests (account_id, source, topic, message, client) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+    [account.id, req.source, topic, message, req.client?.slice(0, 120) ?? null],
+  );
+  const id = rows[0]!.id;
+
+  try {
+    // The support template sets Reply-To to the customer, so a reply reaches them. Until its id is
+    // configured, the admin-alert template carries the same text, and the reply goes to its sender.
+    const replyable = Boolean(services.config.LOOPS_TEMPLATE_SUPPORT?.trim());
+    const text = await supportEmailText(services, { ...req, message, topic }, id, replyable);
+    const subject = `Support: ${account.email} (${TOPIC_LABELS[topic]})`;
+    await services.mailer.send({
+      to: services.config.SUPPORT_EMAIL,
+      template: replyable ? "support" : "adminAlert",
+      data: replyable ? { subject, text, replyTo: account.email } : { subject, text },
+      subject: `[WhichSitesUse] ${subject}`,
+      text,
+    });
+  } catch (err) {
+    log.error({ err, supportRequest: id }, "support request email failed");
+    await services.db.query(`UPDATE support_requests SET status = 'failed' WHERE id = $1`, [id]);
+    throw new SupportError(
+      "unavailable",
+      `Your message didn't go through on our side. Please email ${services.config.SUPPORT_EMAIL} instead.`,
+    );
+  }
+  await services.db.query(`UPDATE support_requests SET status = 'sent' WHERE id = $1`, [id]);
+  return { id, duplicate: false };
+}
+
+const SOURCE_LABELS: Record<SupportSource, string> = {
+  portal: "the help form on the account page",
+  mcp: "an agent, through the contact_support tool",
+  api: "the REST API (POST /v1/support)",
+};
+
+/** The email body: who, what, and the account context that usually answers "what happened?". */
+export async function supportEmailText(
+  services: Services,
+  req: SupportRequest & { topic: SupportTopic },
+  id: string,
+  replyable = false,
+): Promise<string> {
+  const { account } = req;
+  const [balance, errors] = await Promise.all([
+    services.ledger.balance(account.id),
+    services.db.query<{ operation: string; channel: string; error_code: string | null; created_at: Date }>(
+      `SELECT operation, channel, error_code, created_at FROM usage_events
+        WHERE account_id = $1 AND status = 'error' AND created_at > now() - interval '7 days'
+        ORDER BY created_at DESC LIMIT 5`,
+      [account.id],
+    ),
+  ]);
+  const plan = account.plan === "none" ? "no plan" : `${PLANS[account.plan].name}${account.plan_renews_at ? `, renews ${day(account.plan_renews_at)}` : ""}`;
+  const via = `${SOURCE_LABELS[req.source]}${req.client ? ` (${req.client})` : ""}`;
+  const lines = [
+    replyable
+      ? `From: ${account.email} (replying to this email reaches them)`
+      : `From: ${account.email}. Reply to that address: replying to this email reaches you, not them.`,
+    `Topic: ${TOPIC_LABELS[req.topic]}`,
+    `Sent from: ${via}`,
+    "",
+    "Message:",
+    req.message,
+    "",
+    "Account:",
+    `- Plan: ${plan}`,
+    `- Credits: ${balance.total.toLocaleString("en-US")} (plan ${balance.plan.toLocaleString("en-US")}, top-up ${balance.topup.toLocaleString("en-US")}, free ${balance.trial.toLocaleString("en-US")})`,
+    `- Has paid: ${isTrial(account) ? "no (trial limits apply)" : "yes"}`,
+    `- Status: ${account.status}${account.suspended_reason ? ` (${account.suspended_reason})` : ""}`,
+    `- Signed up: ${day(account.created_at)}`,
+    `- Account id: ${account.id}`,
+    "",
+    "Errors in the last 7 days:",
+    ...(errors.rows.length
+      ? errors.rows.map((e) => `- ${e.created_at.toISOString().slice(0, 16).replace("T", " ")} UTC ${e.operation} (${e.channel}): ${e.error_code ?? "error"}`)
+      : ["- none"]),
+    "",
+    `Request id: ${id}`,
+  ];
+  return lines.join("\n");
+}
+
+const day = (d: Date | string) => new Date(d).toISOString().slice(0, 10);

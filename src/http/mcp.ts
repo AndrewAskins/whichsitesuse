@@ -13,7 +13,9 @@ export const MCP_INSTRUCTIONS =
   "list would cost before you spend anything; pass max_credits on paid calls to cap spend. " +
   "Every response includes the crawl date, credits used and left, and an attribution line to keep. " +
   "Sign in with OAuth or send an API key as a Bearer token. When credits run out, call buy_credits and give the " +
-  "person you're working for the checkout link: a human pays, and the credits show on the next get_balance.";
+  "person you're working for the checkout link: a human pays, and the credits show on the next get_balance. " +
+  "If the person needs help you can't give from the docs (billing, their account, a wrong result, a bug), call " +
+  "contact_support with their message once they agree; support replies to their account email.";
 
 export function buildMcpServer(
   operations: Operation<z.ZodRawShape, unknown>[],
@@ -33,7 +35,7 @@ export function buildMcpServer(
         description: op.description,
         inputSchema: op.input.shape,
         // Directories check these. No tool deletes or overwrites anything: buy_credits only
-        // makes a checkout link that a human opens and pays.
+        // makes a checkout link that a human opens and pays, and contact_support sends one message.
         annotations: {
           readOnlyHint: op.rest.method === "get",
           destructiveHint: false,

@@ -218,12 +218,23 @@ ${notice(opts.error)}
       return reviewPage(res, { error: "Too many tries from this network. Try again in an hour.", email, next });
     }
     const normalized = checkReviewLogin(config, email, String(req.body.password ?? ""));
-    const account = normalized ? await services.accounts.byNormalizedEmail(normalized) : null;
-    // The review account is made the usual way (sign up, verify the email) before the password works.
-    if (!account || !account.email_verified_at) {
+    if (!normalized) {
       log.warn({ ip: req.ip }, "review sign-in refused");
       return reviewPage(res, { error: "That email and password don't match the review account.", email, next });
     }
+    // The password proves this is the review account, so the first sign-in makes it (verified, with no
+    // free grant: an admin gives it credits). Its inbox may not exist, so it never waits on a magic link.
+    let account = await services.accounts.byNormalizedEmail(normalized);
+    if (!account) {
+      const parsed = parseEmail(config.REVIEW_LOGIN_EMAIL!)!;
+      try {
+        account = await services.accounts.create({ ...parsed, ip: req.ip ?? null });
+      } catch (err) {
+        if (!isUniqueViolation(err)) throw err;
+        account = (await services.accounts.byNormalizedEmail(normalized))!;
+      }
+    }
+    if (!account.email_verified_at) account = await services.accounts.markVerified(account.id, false);
     await startSession(services, res, account.id);
     res.redirect(303, next || "/account");
   });

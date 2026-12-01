@@ -56,6 +56,7 @@ REST takes lists as `technologies=shopify,klaviyo` or repeated params, and CWV a
   each operation says how in its `noCommerce` field. Claude and API keys are unchanged.
 - Reviewers can't open magic links, so one review account can sign in with a password at `/login/review`
   (`REVIEW_LOGIN_EMAIL`, and `REVIEW_LOGIN_PASSWORD_HASH` from `node scripts/review-password.mjs`).
+  The first password sign-in creates that account, verified and with no credits (grant them in admin).
   Unset, the page redirects to `/login`.
 - `OPENAI_APPS_CHALLENGE` is the domain-check token from OpenAI's plugin portal, served at
   `/.well-known/openai-apps-challenge`.

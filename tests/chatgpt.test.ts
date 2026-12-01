@@ -178,7 +178,6 @@ describe.skipIf(!TEST_DATABASE_URL)("ChatGPT connections sell nothing", () => {
   });
 
   it("signs the review account in with its password, and nobody else", async () => {
-    await makeAccount(t.services, "review@whichsitesuse.com", { credits: 1000, paid: true });
     const b = new Browser(base);
     const login = await (await b.get("/login?next=%2Foauth%2Fauthorize%3Fx%3D1")).text();
     expect(login).toContain("/login/review?next=");
@@ -189,6 +188,10 @@ describe.skipIf(!TEST_DATABASE_URL)("ChatGPT connections sell nothing", () => {
     expect(ok.status).toBe(303);
     expect(ok.headers.get("location")).toBe("/account");
     expect(await (await b.get("/account")).text()).toContain("review@whichsitesuse.com");
+    // The first sign-in made the account, verified, with no free credits.
+    const review = await t.services.accounts.byNormalizedEmail("review@whichsitesuse.com");
+    expect(review?.email_verified_at).toBeTruthy();
+    expect((await t.services.ledger.balance(review!.id)).total).toBe(0);
 
     // Another account with the same password gets nothing.
     await makeAccount(t.services, "ana@acme.com");

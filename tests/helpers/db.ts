@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import pg from "pg";
 import type Stripe from "stripe";
+import { MemoryAnalytics } from "../../src/analytics/posthog.js";
 import { migrate } from "../../src/db/migrate.js";
 import { createPool, type Db } from "../../src/db/pool.js";
 import type { Config } from "../../src/config.js";
@@ -14,6 +15,8 @@ export const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
 export interface TestDb {
   services: Services;
   mailer: LogMailer;
+  /** Every PostHog event the services sent. */
+  analytics: MemoryAnalytics;
   db: Db;
   config: Config;
   drop(): Promise<void>;
@@ -33,10 +36,12 @@ export async function createTestDb(opts: { config?: Record<string, string>; stri
   const db = createPool(url.toString());
   const config = testConfig({ DATABASE_URL: url.toString(), ...opts.config });
   const mailer = new LogMailer();
-  const services = createServices(config, db, mailer, opts.stripe ?? null);
+  const analytics = new MemoryAnalytics();
+  const services = createServices(config, db, mailer, opts.stripe ?? null, analytics);
   return {
     services,
     mailer,
+    analytics,
     db,
     config,
     async drop() {

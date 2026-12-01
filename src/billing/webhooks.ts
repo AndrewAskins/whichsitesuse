@@ -3,6 +3,8 @@ import type pg from "pg";
 import type Stripe from "stripe";
 import type { Account } from "../auth/accounts.js";
 import { alertAdmin } from "../abuse/alerts.js";
+import { attributionProperties } from "../analytics/attribution.js";
+import type { AnalyticsEvent } from "../analytics/posthog.js";
 import { releaseWithheldGrant } from "../auth/freeGrant.js";
 import { withTransaction } from "../db/pool.js";
 import { log } from "../log.js";
@@ -64,7 +66,9 @@ type Prepared = {
  */
 export async function processStripeEvent(services: Services, event: Stripe.Event): Promise<"processed" | "duplicate"> {
   const prepared = await prepare(services, event);
-  return withTransaction(services.db, async (c) => {
+  // Analytics events wait until the transaction commits, so a failed (and retried) delivery sends them once.
+  const track: AnalyticsEvent[] = [];
+  const outcome = await withTransaction(services.db, async (c) => {
     const fresh = await c.query(`INSERT INTO stripe_events (id, type) VALUES ($1, $2) ON CONFLICT (id) DO NOTHING RETURNING id`, [
       event.id,
       event.type,
@@ -73,10 +77,24 @@ export async function processStripeEvent(services: Services, event: Stripe.Event
       log.info({ event_id: event.id, type: event.type }, "Stripe event already processed");
       return "duplicate";
     }
-    await apply(services, event, prepared, c);
-    return "processed";
+    await apply(services, event, prepared, c, track);
+    return "processed" as const;
   });
+  for (const e of track) services.analytics.capture(e);
+  return outcome;
 }
+
+/** A payment event for PostHog, carrying the account's sign-up attribution so revenue traces to its source. */
+function purchaseEvent(account: Account, event: string, properties: Record<string, unknown>): AnalyticsEvent {
+  return {
+    event,
+    distinctId: account.id,
+    properties: { ...properties, ...attributionProperties(account.signup_attribution) },
+  };
+}
+
+/** Stripe amounts are in cents. */
+const dollars = (cents: number | null | undefined) => (typeof cents === "number" ? cents / 100 : null);
 
 async function prepare(services: Services, event: Stripe.Event): Promise<Prepared> {
   const stripe = services.stripe!;
@@ -96,27 +114,27 @@ async function prepare(services: Services, event: Stripe.Event): Promise<Prepare
   return { plan: null };
 }
 
-async function apply(services: Services, event: Stripe.Event, prepared: Prepared, c: pg.PoolClient): Promise<void> {
+async function apply(services: Services, event: Stripe.Event, prepared: Prepared, c: pg.PoolClient, track: AnalyticsEvent[]): Promise<void> {
   switch (event.type) {
     case "checkout.session.completed":
     case "checkout.session.async_payment_succeeded":
-      return checkoutCompleted(services, event, event.data.object as Stripe.Checkout.Session, c);
+      return checkoutCompleted(services, event, event.data.object as Stripe.Checkout.Session, c, track);
     case "invoice.paid":
-      return invoicePaid(services, event, event.data.object as Stripe.Invoice, prepared, c);
+      return invoicePaid(services, event, event.data.object as Stripe.Invoice, prepared, c, track);
     case "customer.subscription.updated":
     case "customer.subscription.deleted": {
       const sub = prepared.subscription ?? (event.data.object as Stripe.Subscription);
       return ENDED_SUBSCRIPTION.has(sub.status)
-        ? subscriptionDeleted(services, event, sub, c)
+        ? subscriptionDeleted(services, event, sub, c, track)
         : subscriptionUpdated(services, event, sub, prepared.plan, c);
     }
     case "charge.refunded": {
       const charge = event.data.object as Stripe.Charge;
-      await takeBack(services, event, { charge: charge.id, amount: charge.amount, refunded: charge.amount_refunded, source: prepared.source ?? null }, c);
+      await takeBack(services, event, { charge: charge.id, amount: charge.amount, refunded: charge.amount_refunded, source: prepared.source ?? null, reason: "refund" }, c, track);
       return;
     }
     case "charge.dispute.created":
-      return disputeCreated(services, event, event.data.object as Stripe.Dispute, prepared.source ?? null, c);
+      return disputeCreated(services, event, event.data.object as Stripe.Dispute, prepared.source ?? null, c, track);
     default:
       log.info({ event_id: event.id, type: event.type }, "Stripe event recorded, no handler");
   }
@@ -124,7 +142,13 @@ async function apply(services: Services, event: Stripe.Event, prepared: Prepared
 
 // --- Handlers ---------------------------------------------------------------
 
-async function checkoutCompleted(services: Services, event: Stripe.Event, session: Stripe.Checkout.Session, c: pg.PoolClient) {
+async function checkoutCompleted(
+  services: Services,
+  event: Stripe.Event,
+  session: Stripe.Checkout.Session,
+  c: pg.PoolClient,
+  track: AnalyticsEvent[],
+) {
   const account = await findAccount(services, c, {
     accountId: session.metadata?.account_id ?? session.client_reference_id,
     customer: session.customer,
@@ -169,10 +193,28 @@ async function checkoutCompleted(services: Services, event: Stripe.Event, sessio
   );
   if (!added) return;
   log.info({ event_id: event.id, account_id: account.id, units }, "top-up credited");
+  track.push(
+    purchaseEvent(account, "credits_purchased", {
+      units,
+      credits: units * TOPUP.creditsPerUnit,
+      amount_usd: dollars(session.amount_total),
+      currency: session.currency ?? null,
+      discounted: (session.total_details?.amount_discount ?? 0) > 0,
+      first_payment: account.first_paid_at === null,
+      $set: { paying_customer: true },
+    }),
+  );
   await markFirstPaid(services, account, c);
 }
 
-async function invoicePaid(services: Services, event: Stripe.Event, invoice: Stripe.Invoice, prepared: Prepared, c: pg.PoolClient) {
+async function invoicePaid(
+  services: Services,
+  event: Stripe.Event,
+  invoice: Stripe.Invoice,
+  prepared: Prepared,
+  c: pg.PoolClient,
+  track: AnalyticsEvent[],
+) {
   const { plan, periodEnd: end } = prepared;
   const subscriptionId = invoiceSubscription(invoice);
   if (!subscriptionId) return; // Not a subscription invoice.
@@ -206,7 +248,7 @@ async function invoicePaid(services: Services, event: Stripe.Event, invoice: Str
   if (newExpiry.getTime() <= Date.now()) return stale();
 
   if (invoice.billing_reason === "subscription_update") {
-    return planChanged(services, event, account, invoice, { plan, previousPlan: prepared.previousPlan ?? null }, periodEnd, newExpiry, subscriptionId, c);
+    return planChanged(services, event, account, invoice, { plan, previousPlan: prepared.previousPlan ?? null }, periodEnd, newExpiry, subscriptionId, c, track);
   }
 
   const newer = await c.query(
@@ -236,6 +278,18 @@ async function invoicePaid(services: Services, event: Stripe.Event, invoice: Str
     [account.id, plan, periodEnd, subscriptionId, idOf(invoice.customer)],
   );
   log.info({ event_id: event.id, account_id: account.id, plan }, "plan credits renewed");
+  track.push(
+    purchaseEvent(account, "plan_paid", {
+      plan,
+      credits: PLANS[plan].monthlyCredits,
+      amount_usd: dollars(invoice.amount_paid),
+      currency: invoice.currency ?? null,
+      renewal: invoice.billing_reason === "subscription_cycle",
+      billing_reason: invoice.billing_reason ?? null,
+      first_payment: account.first_paid_at === null && invoice.amount_paid > 0,
+      $set: { plan, ...(invoice.amount_paid > 0 ? { paying_customer: true } : {}) },
+    }),
+  );
   // A $0 invoice isn't a payment, so it doesn't lift the trial caps.
   if (invoice.amount_paid > 0) await markFirstPaid(services, account, c);
 }
@@ -253,7 +307,7 @@ async function subscriptionUpdated(services: Services, event: Stripe.Event, sub:
   log.info({ event_id: event.id, account_id: account.id, plan, status: sub.status }, "subscription updated");
 }
 
-async function subscriptionDeleted(services: Services, event: Stripe.Event, sub: Stripe.Subscription, c: pg.PoolClient) {
+async function subscriptionDeleted(services: Services, event: Stripe.Event, sub: Stripe.Subscription, c: pg.PoolClient, track: AnalyticsEvent[]) {
   const account = await findAccount(services, c, { accountId: sub.metadata?.account_id, customer: sub.customer });
   if (!account) return missingAccount(event);
   if (!isCurrentSubscription(account, sub)) return;
@@ -264,6 +318,7 @@ async function subscriptionDeleted(services: Services, event: Stripe.Event, sub:
     [account.id],
   );
   log.info({ event_id: event.id, account_id: account.id }, "subscription canceled");
+  track.push(purchaseEvent(account, "plan_canceled", { plan: account.plan === "none" ? null : account.plan, $set: { plan: "none" } }));
 }
 
 /**
@@ -282,6 +337,7 @@ async function planChanged(
   expiresAt: Date,
   subscriptionId: string,
   c: pg.PoolClient,
+  track: AnalyticsEvent[],
 ) {
   // The plan it moved from is on the invoice's credit line for unused time; the account row may
   // already show the new plan, since customer.subscription.updated usually arrives first.
@@ -300,14 +356,32 @@ async function planChanged(
     [account.id, plan, periodEnd, subscriptionId],
   );
   log.info({ event_id: event.id, account_id: account.id, plan, extra }, "plan changed mid-period");
+  track.push(
+    purchaseEvent(account, "plan_changed", {
+      plan,
+      previous_plan: from,
+      extra_credits: extra,
+      amount_usd: dollars(invoice.amount_paid),
+      currency: invoice.currency ?? null,
+      first_payment: account.first_paid_at === null && invoice.amount_paid > 0,
+      $set: { plan, ...(invoice.amount_paid > 0 ? { paying_customer: true } : {}) },
+    }),
+  );
   if (invoice.amount_paid > 0) await markFirstPaid(services, account, c);
 }
 
 /** A chargeback: take back what the payment bought, suspend the account and tell the admin. */
-async function disputeCreated(services: Services, event: Stripe.Event, dispute: Stripe.Dispute, source: string | null, c: pg.PoolClient) {
+async function disputeCreated(
+  services: Services,
+  event: Stripe.Event,
+  dispute: Stripe.Dispute,
+  source: string | null,
+  c: pg.PoolClient,
+  track: AnalyticsEvent[],
+) {
   const chargeId = idOf(dispute.charge);
   if (!chargeId) return;
-  const accountId = await takeBack(services, event, { charge: chargeId, amount: dispute.amount, refunded: dispute.amount, source }, c);
+  const accountId = await takeBack(services, event, { charge: chargeId, amount: dispute.amount, refunded: dispute.amount, source, reason: "dispute" }, c, track);
   if (!accountId) return;
   await services.accounts.setSuspended(accountId, true, "Card payment disputed", c);
   void alertAdmin(
@@ -330,8 +404,9 @@ async function disputeCreated(services: Services, event: Stripe.Event, dispute: 
 async function takeBack(
   services: Services,
   event: Stripe.Event,
-  charge: { charge: string; amount: number; refunded: number; source: string | null },
+  charge: { charge: string; amount: number; refunded: number; source: string | null; reason: "refund" | "dispute" },
   c: pg.PoolClient,
+  track: AnalyticsEvent[],
 ): Promise<string | null> {
   const source = charge.source;
   if (!source) {
@@ -363,6 +438,11 @@ async function takeBack(
     c,
   );
   log.info({ event_id: event.id, account_id: lot.account_id, owed, taken }, "refund took credits back");
+  track.push({
+    event: "payment_refunded",
+    distinctId: lot.account_id,
+    properties: { reason: charge.reason, credits_taken: taken, refunded_usd_total: dollars(charge.refunded) },
+  });
   if (taken < owed) {
     // Outside the transaction on purpose: the alert is worth keeping even if this event is retried.
     void alertAdmin(

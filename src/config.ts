@@ -74,6 +74,11 @@ const schema = z.object({
   LOOPS_TEMPLATE_CREDITS_DENIED: z.string().optional(),
   LOOPS_TEMPLATE_ADMIN_ALERT: z.string().optional(),
 
+  // PostHog, for product events sent from the server (sign-ups, MCP and API calls, payments).
+  // Without the key no events are sent. The key is a project token, not a secret.
+  POSTHOG_KEY: z.string().optional(),
+  POSTHOG_HOST: z.string().url().default("https://us.i.posthog.com"),
+
   // Cloudflare Turnstile on sign-up. Without both keys the check is skipped (local work only).
   TURNSTILE_SITE_KEY: z.string().optional(),
   TURNSTILE_SECRET_KEY: z.string().optional(),

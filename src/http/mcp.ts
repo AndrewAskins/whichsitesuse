@@ -65,7 +65,12 @@ export function mcpHandler(
   version: string,
 ) {
   return async (req: Request, res: Response) => {
-    const call: CallInfo = { channel: "mcp", credential: credentialFrom(req.headers), ip: req.ip ?? "unknown" };
+    const call: CallInfo = {
+      channel: "mcp",
+      credential: credentialFrom(req.headers),
+      ip: req.ip ?? "unknown",
+      userAgent: req.get("user-agent"),
+    };
     // With accounts on, MCP needs a credential. Claude, ChatGPT and other clients only start
     // OAuth when the transport answers 401 with WWW-Authenticate, so this can't be a tool error.
     if (deps.services) {

@@ -45,9 +45,12 @@ export const KEY_PREFIX = "wsu_live_";
 /** OAuth access tokens, issued to apps like Claude and ChatGPT; they last an hour. */
 export const OAUTH_ACCESS_PREFIX = "wsu_oat_";
 
-/** An account that has never paid is on the trial caps. */
-export function isTrial(account: Pick<Account, "first_paid_at">): boolean {
-  return account.first_paid_at === null;
+/**
+ * An account that has never paid is on the trial caps, unless it holds an active plan: a plan
+ * given at $0 (a 100%-off coupon) gets the plan's limits too, and loses them when the plan ends.
+ */
+export function isTrial(account: Pick<Account, "first_paid_at" | "plan" | "plan_status">): boolean {
+  return account.first_paid_at === null && !(account.plan !== "none" && account.plan_status === "active");
 }
 
 export class Accounts {

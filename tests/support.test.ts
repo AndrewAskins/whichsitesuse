@@ -153,7 +153,7 @@ describe.skipIf(!TEST_DATABASE_URL)("support requests", () => {
     const [mail] = supportMails();
     expect(mail!.text).toContain('Sent from: an agent, through the contact_support tool (API key "test")');
     expect(mail!.text).toContain("search_sites (mcp): insufficient_credits");
-    expect(mail!.text).toContain("- Has paid: yes");
+    expect(mail!.text).toContain("- Trial limits: no");
   });
 
   it("answers the REST endpoint too, and refuses anonymous calls", async () => {

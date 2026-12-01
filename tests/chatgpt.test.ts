@@ -84,6 +84,7 @@ describe("MCP Apps view and the domain check, without accounts", () => {
   it("links the result tools to one view and serves it", async () => {
     const client = new Client({ name: "test", version: "0.0.0" });
     await client.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`)));
+    expect(client.getServerVersion()?.icons?.map((i) => i.src)).toContain("https://whichsitesuse.com/assets/app-icon-512.png");
     expect(client.getServerCapabilities()?.extensions).toMatchObject({ "io.modelcontextprotocol/ui": { mimeTypes: [VIEW_MIME_TYPE] } });
 
     const { tools } = await client.listTools();

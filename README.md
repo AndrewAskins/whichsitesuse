@@ -54,10 +54,11 @@ REST takes lists as `technologies=shopify,klaviyo` or repeated params, and CWV a
   (`src/http/surface.ts`: its client metadata document or return address is on chatgpt.com or openai.com)
   gets no `buy_credits` tool, no checkout links in `insufficient_credits`, and no prices in `get_balance`;
   each operation says how in its `noCommerce` field. Claude and API keys are unchanged.
-- Reviewers can't open magic links, so one review account can sign in with a password at `/login/review`
-  (`REVIEW_LOGIN_EMAIL`, and `REVIEW_LOGIN_PASSWORD_HASH` from `node scripts/review-password.mjs`).
-  The first password sign-in creates that account, verified and with no credits (grant them in admin).
-  Unset, the page redirects to `/login`.
+- Reviewers can't open magic links, so one review account can sign in with a password, on `/login` or
+  `/login/review` (`REVIEW_LOGIN_EMAIL`, and `REVIEW_LOGIN_PASSWORD_HASH` from `node scripts/review-password.mjs`).
+  The first password sign-in creates that account, verified and with no credits (grant them in admin), and copies
+  the hash onto it, so it becomes an ordinary password account. After that sign-in has happened in production, both
+  env vars can be removed and the same email and password keep working on `/login`. Unset, `/login/review` redirects to `/login`.
 - `OPENAI_APPS_CHALLENGE` is the domain-check token from OpenAI's plugin portal, served at
   `/.well-known/openai-apps-challenge`.
 - The listing (names, descriptions, starter prompts, review test cases) lives in `chatgpt/plugin.json`
@@ -66,8 +67,18 @@ REST takes lists as `technologies=shopify,klaviyo` or repeated params, and CWV a
 
 ## Accounts, credits and billing
 
-- **Sign-up** (`src/web/signup.ts`): magic links only, no passwords. Disposable domains are refused;
-  credits arrive only once the link is clicked. Cloudflare Turnstile runs on the form when its keys are set.
+- **Sign-up** (`src/web/signup.ts`): an email, and an optional password. Every sign-up is confirmed by an emailed
+  link; a password typed at sign-up rides on that link (`login_tokens.password_hash`) and is set only when that link is
+  used, so nobody can put a password on an inbox they don't own. Disposable domains are refused; credits arrive only
+  once the link is clicked. Cloudflare Turnstile runs on the form when its keys are set.
+- **Sign-in** (`src/web/signup.ts`, `src/auth/passwords.ts`): a password, or a blank password for an emailed link
+  (which also signs up a new email, as `/login` always has). Passwords are scrypt hashes (N=2^15, r=8, parameters
+  stored per hash) and are never logged. 30 password tries per IP an hour; 10 wrong in a row lock that account's
+  password sign-in for 15 minutes (an email link, a reset or the right password after the lock clears it). Accounts
+  set or change a password on `/account` (changing needs the current one and signs out other browsers).
+  `/login/forgot` emails a 30-minute reset link (`/reset/:token`, the `reset` Loops template, or the sign-in
+  template until `LOOPS_TEMPLATE_RESET` is set); saving a new password signs out every other browser. The MCP OAuth
+  consent page sends signed-out people to `/login`, so Claude and ChatGPT connections can use a password too.
 - **Free grant** (`src/auth/freeGrant.ts`): 250 credits, once per person, decided at verification.
   Withheld for non-work emails (they can still pay, and can use `/request-credits`), an inbox that already
   had one, a repeat device fingerprint, or a third grant from one /24 in a week. Device and network holds
@@ -103,7 +114,7 @@ REST takes lists as `technologies=shopify,klaviyo` or repeated params, and CWV a
   support address when signed out), `/request-credits`, `/admin` (with a Support tab, `/admin/support`, for help requests)
   (abuse dashboard, request review, revoke and suspend). Accounts in `ADMIN_EMAILS` become admins when they verify.
 - **Email** (`src/mail/mailer.ts`): Loops transactional emails. Without `LOOPS_API_KEY` (or a template's id)
-  the email is written to the log instead. The six templates, their env vars, data variables and copy are in
+  the email is written to the log instead. The seven templates, their env vars, data variables and copy are in
   [docs/emails.md](docs/emails.md).
 - **Analytics** (`src/analytics/`): server-side PostHog events (`user_signed_up`, `mcp_tool_called`,
   `api_called`, `credits_purchased`, `plan_paid`, `plan_changed`, `plan_canceled`, `payment_refunded`), keyed by

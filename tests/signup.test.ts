@@ -179,12 +179,15 @@ describe.skipIf(!TEST_DATABASE_URL)("sign-up and the free grant", () => {
     expect(await fresh.text()).toBe((await known.text()).replace("ana@acme-agency.com", "newcomer@acme.com"));
   });
 
-  it("serves one form at /login and /signup", async () => {
-    for (const path of ["/login", "/signup"]) {
-      const page = await (await new Browser(base).get(path)).text();
-      expect(page).toContain('action="/login"');
-      expect(page).toContain("Sign in or");
-    }
+  it("serves a sign-in form at /login and a sign-up form at /signup, each linking to the other", async () => {
+    const login = await (await new Browser(base).get("/login")).text();
+    expect(login).toContain('action="/login"');
+    expect(login).toContain('autocomplete="current-password"');
+    expect(login).toContain('href="/signup"');
+    const signup = await (await new Browser(base).get("/signup")).text();
+    expect(signup).toContain('action="/signup"');
+    expect(signup).toContain('autocomplete="new-password"');
+    expect(signup).toContain('href="/login"');
   });
 
   it("shows the brand logo, with the hat, and links it to the marketing site", async () => {

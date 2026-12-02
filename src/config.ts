@@ -84,6 +84,8 @@ const schema = z.object({
   LOOPS_API_KEY: z.string().optional(),
   LOOPS_TEMPLATE_VERIFY: z.string().optional(),
   LOOPS_TEMPLATE_LOGIN: z.string().optional(),
+  // Password reset links. Until it's set, they go out with the sign-in template.
+  LOOPS_TEMPLATE_RESET: z.string().optional(),
   LOOPS_TEMPLATE_CREDITS_APPROVED: z.string().optional(),
   LOOPS_TEMPLATE_CREDITS_DENIED: z.string().optional(),
   LOOPS_TEMPLATE_ADMIN_ALERT: z.string().optional(),

@@ -77,6 +77,8 @@ th{font:500 11px "JetBrains Mono",ui-monospace,monospace;text-transform:uppercas
 .stat{border:1.5px solid var(--strong);padding:16px;min-width:160px}
 .stat b{display:block;font:700 28px "JetBrains Mono",ui-monospace,monospace;letter-spacing:-.03em}
 .inline{display:inline}
+.hint{margin:6px 0 0;font-size:13px;max-width:480px}
+.password-form{max-width:480px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
 .row input,.row select{width:auto}
 .secret{font:500 15px "JetBrains Mono",ui-monospace,monospace;background:var(--moon);color:#0B0B0B;padding:12px;word-break:break-all}

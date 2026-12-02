@@ -18,6 +18,8 @@ export interface Account {
   stripe_subscription_id: string | null;
   first_paid_at: Date | null;
   is_admin: boolean;
+  /** When the account last set a password; null when it signs in by email link only. The hash is never loaded here. */
+  password_set_at: Date | null;
   /** Where the account came from, recorded when it was created. */
   signup_attribution: Attribution | null;
   created_at: Date;
@@ -37,7 +39,7 @@ export interface ApiKey {
 }
 
 const ACCOUNT_COLS = `id, email, email_normalized, email_domain, email_verified_at, status, suspended_reason,
-  plan, plan_status, plan_renews_at, stripe_customer_id, stripe_subscription_id, first_paid_at, is_admin, signup_attribution, created_at`;
+  plan, plan_status, plan_renews_at, stripe_customer_id, stripe_subscription_id, first_paid_at, is_admin, password_set_at, signup_attribution, created_at`;
 const KEY_COLS = `id, account_id, name, prefix, monthly_credit_cap, oauth_client_id, last_used_at, revoked_at, created_at`;
 
 /** Keys look like wsu_live_<random>. The prefix shown in the dashboard is the first 12 characters. */

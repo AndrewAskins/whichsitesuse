@@ -1,6 +1,8 @@
 import { Router, type Response } from "express";
 import { isTrial, type Account, type ApiKey } from "../auth/accounts.js";
 import { currentGrant, type GrantDecision } from "../auth/freeGrant.js";
+import { LOCK_MINUTES, PASSWORD_MIN, checkAccountPassword, endOtherSessions, hashPassword, passwordProblem, setPasswordHash } from "../auth/passwords.js";
+import { RateLimiter } from "../abuse/rateLimit.js";
 import { PLANS, TOPUP, TRIAL_CAPS, formatUsd } from "../billing/plans.js";
 import type { Services } from "../services.js";
 import { csrfField, fmtDate, fmtNum, html, notice, page, type Html } from "./layout.js";
@@ -15,7 +17,13 @@ const WELCOME: Record<string, string> = {
 const MESSAGES: Record<string, string> = {
   key_revoked: "Key revoked.",
   cap_saved: "Cap saved.",
+  password_set: "Password set. You can sign in with it from now on, or keep using email links.",
+  password_changed: "Password changed, and every other browser was signed out.",
+  password_reset: "New password saved, and every other browser was signed out.",
 };
+
+/** Password changes per account per hour; wrong current passwords also count toward the account's lock. */
+const PASSWORD_CHANGES_PER_HOUR = 10;
 
 /** A known message for `code`, or nothing (no inherited keys like "constructor"). */
 function known(table: Record<string, string>, code: unknown): string | undefined {
@@ -32,7 +40,12 @@ const WITHHELD: Record<string, string> = {
 export function accountRoutes(services: Services): Router {
   const router = Router();
 
-  const render = async (res: Response, opts: { message?: string; newKey?: { name: string; secret: string } } = {}) => {
+  const passwordLimiter = new RateLimiter(3600_000);
+
+  const render = async (
+    res: Response,
+    opts: { message?: string; newKey?: { name: string; secret: string }; passwordError?: string } = {},
+  ) => {
     const account = locals(res).account!;
     const [balance, keys, grant, ledger] = await Promise.all([
       services.ledger.balance(account.id),
@@ -85,6 +98,8 @@ ${ledger.length
     )}</table>`
   : html`<p class="muted">Nothing yet.</p>`}
 
+${passwordSection(account, csrf, opts.passwordError)}
+
 <h2>Need help?</h2>
 <p>Questions about billing, keys or a result that looks wrong? <a href="/help">Send us a message</a> and we'll reply by email, or write to <a href="mailto:${services.config.SUPPORT_EMAIL}">${services.config.SUPPORT_EMAIL}</a>.</p>`,
       }),
@@ -109,6 +124,34 @@ ${ledger.length
     const { secret } = await services.accounts.createKey(account.id, name, cap);
     // Rendered directly (not redirected) so the secret is shown once and never stored.
     await render(res, { newKey: { name, secret } });
+  });
+
+  router.post("/account/password", requireAccount, requireCsrf, async (req, res) => {
+    const account = locals(res).account!;
+    const fail = (passwordError: string) => {
+      res.status(400);
+      return render(res, { passwordError });
+    };
+    if (passwordLimiter.hit(`pwchange:${account.id}`, PASSWORD_CHANGES_PER_HOUR) > 0) {
+      return fail("Too many tries. Try again in an hour.");
+    }
+    const password = String(req.body.password ?? "");
+    const problem = passwordProblem(password, account.email);
+    if (problem) return fail(problem);
+    const changing = Boolean(account.password_set_at);
+    if (changing) {
+      const check = await checkAccountPassword(services, account.id, String(req.body.current ?? "").slice(0, 200));
+      if (!check.ok) {
+        return fail(
+          check.reason === "locked"
+            ? `Too many wrong passwords, so this is paused for up to ${LOCK_MINUTES} minutes. You can reset it by email instead.`
+            : "Your current password isn't right.",
+        );
+      }
+    }
+    await setPasswordHash(services, account.id, await hashPassword(password));
+    if (changing) await endOtherSessions(services, account.id, locals(res).sessionId);
+    res.redirect(303, `/account?msg=${changing ? "password_changed" : "password_set"}#password`);
   });
 
   router.post("/account/keys/:id/revoke", requireAccount, requireCsrf, async (req, res) => {
@@ -160,6 +203,25 @@ ${subscribed || account.stripe_customer_id
 <p class="muted">Plans add credits every month, top-ups are a one-off that lasts ${TOPUP.validMonths} months, and either one lifts the free-tier limits.</p>
 ${options}
 </section>`;
+}
+
+/** Set a first password (the session already proves the inbox), or change one with the current one. */
+function passwordSection(account: Account, csrf: string, error?: string): Html {
+  const has = Boolean(account.password_set_at);
+  return html`<h2 id="password">Password</h2>
+<p>${has
+    ? html`You can sign in with your password or an email link. You set it on ${fmtDate(account.password_set_at)}.`
+    : html`You sign in with email links. Add a password if you'd rather type one, here or when you connect Claude, ChatGPT or another app.`}</p>
+${notice(error)}
+<form method="post" action="/account/password#password" class="password-form">${csrfField(csrf)}
+<input type="hidden" name="username" value="${account.email}" autocomplete="username">
+${has ? html`<label for="current" class="label">Current password</label>
+<input id="current" name="current" type="password" required autocomplete="current-password" maxlength="200">` : html``}
+<label for="new-password" class="label">${has ? "New password" : "Password"}</label>
+<input id="new-password" name="password" type="password" required autocomplete="new-password" minlength="${PASSWORD_MIN}" maxlength="200" aria-describedby="new-password-help">
+<p id="new-password-help" class="muted hint">At least ${PASSWORD_MIN} characters.${has ? " Changing it signs you out of every other browser." : ""}</p>
+<button>${has ? "change password" : "set password"}</button></form>
+${has ? html`<p class="muted">Forgot it? <a href="/login/forgot">Get a reset link</a>.</p>` : html``}`;
 }
 
 function parseCap(value: unknown): number | null {

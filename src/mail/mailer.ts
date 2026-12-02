@@ -9,6 +9,8 @@ import { log } from "../log.js";
 export const TEMPLATES = {
   verify: { config: "LOOPS_TEMPLATE_VERIFY", variables: ["link"] },
   login: { config: "LOOPS_TEMPLATE_LOGIN", variables: ["link"] },
+  // Password reset. Until its id is set, reset links go out with the login template (auth/magicLinks.ts).
+  reset: { config: "LOOPS_TEMPLATE_RESET", variables: ["link"] },
   creditsApproved: { config: "LOOPS_TEMPLATE_CREDITS_APPROVED", variables: ["credits", "accountUrl"] },
   creditsDenied: { config: "LOOPS_TEMPLATE_CREDITS_DENIED", variables: ["accountUrl"] },
   adminAlert: { config: "LOOPS_TEMPLATE_ADMIN_ALERT", variables: ["subject", "text"] },

@@ -1,7 +1,8 @@
 /**
- * Per-technology copy that the template can't derive: the keyword each page targets
+ * Per-technology settings that the template can't derive: the keyword each page targets
  * (from the search demand research in Notion) and a short note on how detection works
- * where it matters. Numbers never go here; they come from the dataset.
+ * where it matters. The general description lives in content/technologies.json (src/seo/techCopy.ts).
+ * Numbers never go here; they come from the dataset.
  */
 export interface TechPageOverride {
   /** H1 and the start of the <title>, e.g. "Shopify stores list". */

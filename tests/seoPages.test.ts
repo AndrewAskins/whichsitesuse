@@ -280,3 +280,85 @@ describe("lowerName", () => {
     ]);
   });
 });
+
+describe("technology page content", () => {
+  const withReport = (): SeoDataset => ({
+    ...data,
+    technologies: data.technologies.map((t) =>
+      t.slug === "shopify"
+        ? {
+            ...t,
+            trend: Array.from({ length: 12 }, (_, i) => ({ month: `2026-${String(i + 1).padStart(2, "0")}`, mobile: 100 + i * 10, desktop: 80 + i * 5 })),
+            geo: {
+              all: { origins: 500, good: 400 },
+              countries: [
+                { country: "United States of America", origins: 200, good: 180 },
+                { country: "United Kingdom of Great Britain and Northern Ireland", origins: 90, good: 80 },
+                { country: "Germany", origins: 60, good: 50 },
+              ],
+            },
+          }
+        : t,
+    ),
+  });
+
+  it("opens with a TL;DR that starts from the written description", () => {
+    const html = renderTechPage(plan, "shopify")!.html;
+    expect(html).toContain('<div class="seo-tldr">');
+    expect(html).toContain("<li>Shopify is a hosted store builder");
+    expect(html.indexOf("seo-tldr")).toBeLessThan(html.indexOf('id="sites"'));
+  });
+
+  it("lists every rendered section in the table of contents, in page order", () => {
+    const html = renderTechPage(new PagePlan(withReport(), rules), "shopify")!.html;
+    const toc = [...html.match(/<nav class="seo-toc"[^]*?<\/nav>/)![0].matchAll(/href="#([a-z-]+)"/g)].map((m) => m[1]);
+    const sections = [...html.matchAll(/<section class="seo-block" id="([a-z-]+)">/g)].map((m) => m[1]);
+    expect(toc).toEqual(sections);
+    expect(toc).toContain("trend");
+    expect(toc).toContain("countries");
+  });
+
+  it("shows the written overview and a paragraph read from the numbers", () => {
+    const html = renderTechPage(plan, "shopify")!.html;
+    expect(html).toContain('id="about"');
+    expect(html).toContain("Merchants pay a monthly fee");
+    expect(html).toContain("<h3>In the data</h3>");
+    expect(html).toContain("<h3>How it's detected</h3>");
+  });
+
+  it("draws the adoption chart and the countries only when the Tech Report has them", () => {
+    const html = renderTechPage(new PagePlan(withReport(), rules), "shopify")!.html;
+    expect(html).toContain('class="seo-chart"');
+    expect(html).toContain("sites with Chrome traffic are up");
+    expect(html).toContain('<span class="seo-country">United States</span>');
+    expect(html).toContain("the United States is first");
+    const plain = renderTechPage(plan, "shopify")!.html;
+    expect(plain).not.toContain('id="trend"');
+    expect(plain).not.toContain('id="countries"');
+  });
+
+  it("explains each alternative under the comparison table", () => {
+    // The fixture's Ecommerce category has one technology; give Shopify two rivals there.
+    const rival = (slug: string, name: string, sites: number) => ({ ...data.technologies.find((t) => t.slug === "shopify")!, slug, name, sites, top_sites: [] });
+    const withRivals: SeoDataset = {
+      ...data,
+      technologies: [...data.technologies, rival("woocommerce", "WooCommerce", 9), rival("magento", "Magento", 2)],
+      categories: data.categories.map((c) => (c.name === "Ecommerce" ? { ...c, technologies: [...c.technologies, "woocommerce", "magento"] } : c)),
+    };
+    const html = renderTechPage(new PagePlan(withRivals, rules), "shopify")!.html;
+    expect(html).toContain('id="compare"');
+    const alts = html.match(/<ul class="seo-alts">[^]*?<\/ul>/)?.[0] ?? "";
+    expect(alts).toContain('<li><a href="/companies-using/woocommerce/">WooCommerce</a> is a free plugin');
+    expect(alts).toContain("times as many sites as Shopify");
+  });
+
+  it("keeps the written copy free of numbers, so it never goes stale", async () => {
+    const copy = JSON.parse(readFileSync(new URL("../content/technologies.json", import.meta.url), "utf8")) as Record<string, { tagline: string; overview: string[] }>;
+    expect(Object.keys(copy).length).toBeGreaterThanOrEqual(500);
+    for (const [slug, c] of Object.entries(copy)) {
+      expect(c.tagline.length, slug).toBeLessThanOrEqual(110);
+      expect(c.overview.length, slug).toBe(2);
+      expect(`${c.tagline} ${c.overview.join(" ")}`, slug).not.toMatch(/[—“”]/);
+    }
+  });
+});

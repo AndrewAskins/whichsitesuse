@@ -163,6 +163,10 @@ programmatic SEO plan"; the thresholds live only in `src/seo/config.ts`.
 - `src/seo/dataset.ts` turns a snapshot into one JSON file per month: counts by popularity bucket, the
   best-ranked sites, co-usage from a hash sample, CWV pass rates, versions, TLDs and categories, plus each
   technology's logo and description from HTTP Archive's Tech Report catalog (`src/seo/catalog.ts`).
+  For the indexable technologies, the publish step adds 25 months of adoption history and the country
+  breakdown from the same Tech Report API (`src/seo/techReport.ts`); if it fails, those pages just go without.
+  Named top-site lists leave out adult and gambling sites (`src/seo/adult.ts`), and "Often used with" leaves
+  out plumbing (`INFRA_CATEGORIES`) and generic detections.
   The pipeline writes it to R2 as `seo/<month>/dataset.json` with its own pointer, `seo/current.json`.
 - `src/seo/pages.ts` renders the pages from that file with the site's shared partials
   (`scripts/site-partials`) and `site/seo.css`. A section only shows when its data clears the bar in `SEO_RULES`.

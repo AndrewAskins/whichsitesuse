@@ -1,6 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Snapshot } from "../src/data/snapshot.js";
-import { ADULT_BLOCKLIST_MIN, ADULT_DOMAINS_EXTRA, fetchAdultBlocklist, parseHostsList } from "../src/seo/adult.js";
+import {
+  ADULT_BLOCKLIST_MIN,
+  ADULT_DOMAINS_EXTRA,
+  adultListSql,
+  excludedSitesSql,
+  fetchAdultBlocklist,
+  isGamblingDomain,
+  parseHostsList,
+} from "../src/seo/adult.js";
 import { checkPassed, checkSeoDataset } from "../src/seo/check.js";
 import { buildSeoDataset, type SeoDataset } from "../src/seo/dataset.js";
 import { buildFixtureSnapshot, detection, QUERY_FIXTURE_ROWS, site } from "./helpers/fixtureSnapshot.js";
@@ -8,9 +16,11 @@ import { buildFixtureSnapshot, detection, QUERY_FIXTURE_ROWS, site } from "./hel
 let snapshot: Snapshot;
 let data: SeoDataset;
 
-// Shopify gains five top-1k sites: one with an adult term in its domain, one that
-// runs an adult ad network, one in Essex, whose name only looks like a match, and
-// two caught only by the blocklist (qorno.com itself, and a subdomain of a listed site).
+// Shopify gains ten top-1k sites: one with an adult term in its domain, one that
+// runs an adult ad network, one in Essex, whose name only looks like a match,
+// two caught only by the blocklist (qorno.com itself, and a subdomain of a listed site),
+// three gambling sites that really showed up in Shopify's list (Nov 2026), and two whose
+// names only look like gambling (a Swedish royal palace, slott; a sloth sanctuary).
 beforeAll(async () => {
   snapshot = await Snapshot.open(
     await buildFixtureSnapshot({
@@ -25,6 +35,11 @@ beforeAll(async () => {
         site({ site_id: 11, domain: "essex-shop.co.uk", root_url: "https://essex-shop.co.uk/", rank_bucket: 1000, tld: "co.uk" }),
         site({ site_id: 12, domain: "qorno.com", root_url: "https://qorno.com/", rank_bucket: 1000, tld: "com" }),
         site({ site_id: 13, domain: "m.listed-k.com", root_url: "https://m.listed-k.com/", rank_bucket: 1000, tld: "com" }),
+        site({ site_id: 14, domain: "2alexistogel.com", root_url: "https://2alexistogel.com/", rank_bucket: 1000, tld: "com" }),
+        site({ site_id: 15, domain: "alexistogel-center.com", root_url: "https://alexistogel-center.com/", rank_bucket: 1000, tld: "com" }),
+        site({ site_id: 16, domain: "fon.bet", root_url: "https://fon.bet/", rank_bucket: 1000, tld: "bet" }),
+        site({ site_id: 17, domain: "kungligaslotten.se", root_url: "https://kungligaslotten.se/", rank_bucket: 1000, tld: "se" }),
+        site({ site_id: 18, domain: "slothsanctuary.com", root_url: "https://slothsanctuary.com/", rank_bucket: 1000, tld: "com" }),
       ],
       site_tech: [
         ...QUERY_FIXTURE_ROWS.site_tech,
@@ -34,6 +49,7 @@ beforeAll(async () => {
         detection(11, 1),
         detection(12, 1),
         detection(13, 1),
+        ...[14, 15, 16, 17, 18].map((id) => detection(id, 1)),
       ],
     }),
     { serveHttpArchive: true },
@@ -45,9 +61,11 @@ afterAll(() => snapshot.close());
 describe("adult sites on the programmatic pages", () => {
   const shopify = () => data.technologies.find((t) => t.slug === "shopify")!;
 
-  it("leaves adult domains and sites on adult ad networks out of the named top sites", () => {
+  it("leaves adult and gambling domains and sites on adult ad networks out of the named top sites", () => {
     expect(shopify().top_sites.map((s) => s.domain)).toEqual([
       "essex-shop.co.uk",
+      "kungligaslotten.se",
+      "slothsanctuary.com",
       "store-d.co.uk",
       "shop-a.com",
       "shop-h.com",
@@ -56,8 +74,51 @@ describe("adult sites on the programmatic pages", () => {
   });
 
   it("still counts them", () => {
-    expect(shopify().sites).toBe(10);
-    expect(shopify().by_rank[0]).toEqual({ rank_bucket: 1000, sites: 6 });
+    expect(shopify().sites).toBe(15);
+    expect(shopify().by_rank[0]).toEqual({ rank_bucket: 1000, sites: 11 });
+  });
+});
+
+describe("gambling domains", () => {
+  it("catches togel spam and gambling TLDs", () => {
+    for (const d of ["2alexistogel.com", "alexistogel-center.com", "fon.bet", "www.fon.bet", "m.slotgacor88.co.uk", "judionline.net", "sbobet88.com", "royal.casino", "pokerstars.poker", "bestcasino.de"]) {
+      expect(isGamblingDomain(d), d).toBe(true);
+    }
+  });
+
+  it("leaves words that only contain a term alone", () => {
+    for (const d of ["kungligaslotten.se", "slotted-shelving.com", "slothsanctuary.com", "sloten.nl", "slotcar-union.com", "timeslots.io", "judithleiber.com", "judicial-review.org", "prejudice.net", "betterhelp.com", "alphabet.com", "slot.example.com"]) {
+      expect(isGamblingDomain(d), d).toBe(false);
+    }
+  });
+
+  it("matches the registrable name only, so a gambling word in a subdomain or a long TLD doesn't count", () => {
+    expect(isGamblingDomain("casino.bbc.co.uk")).toBe(false);
+    expect(isGamblingDomain("casino-x.co.uk")).toBe(true);
+  });
+
+  it("agrees with the SQL the dataset runs", async () => {
+    const domains = [
+      "2alexistogel.com", "alexistogel-center.com", "fon.bet", "casino-x.co.uk", "casino.bbc.co.uk", "kungligaslotten.se",
+      "slothsanctuary.com", "judithleiber.com", "prejudice.net", "judionline.net", "Royal.Casino", "timeslots.io",
+    ];
+    const snap = await Snapshot.open(
+      await buildFixtureSnapshot({
+        technologies: QUERY_FIXTURE_ROWS.technologies,
+        sites: domains.map((domain, i) => site({ site_id: i + 1, domain, root_url: `https://${domain}/`, rank_bucket: 1000, tld: null })),
+        site_tech: [],
+      }),
+      { serveHttpArchive: true },
+    );
+    try {
+      await snap.query(adultListSql([]));
+      await snap.query(excludedSitesSql());
+      const rows = await snap.query<{ domain: string }>("SELECT domain FROM sites JOIN excluded_sites USING (site_id) ORDER BY domain");
+      expect(rows.map((r) => r.domain)).toEqual(domains.filter(isGamblingDomain).sort());
+      expect(rows).toHaveLength(6);
+    } finally {
+      snap.close();
+    }
   });
 });
 
@@ -81,7 +142,7 @@ describe("the adult blocklist", () => {
 describe("checkSeoDataset", () => {
   it("passes the filtered dataset", () => {
     const check = checkSeoDataset(data, ["qorno.com", "listed-k.com"]);
-    expect(check).toMatchObject({ duplicate_lists: 0, adult_top_sites: 0, co_usage_over_100: 0 });
+    expect(check).toMatchObject({ duplicate_lists: 0, adult_top_sites: 0, gambling_top_sites: 0, co_usage_over_100: 0 });
     expect(checkPassed(check)).toBe(true);
   });
 
@@ -92,13 +153,19 @@ describe("checkSeoDataset", () => {
       technologies: [
         {
           ...shopify,
-          top_sites: [...shopify.top_sites, shopify.top_sites[0]!, { domain: "aznude.com", rank_bucket: 1000 }],
+          top_sites: [
+            ...shopify.top_sites,
+            shopify.top_sites[0]!,
+            { domain: "aznude.com", rank_bucket: 1000 },
+            { domain: "2alexistogel.com", rank_bucket: 1000 },
+            { domain: "fon.bet", rank_bucket: 1000 },
+          ],
           co_used: [{ slug: "klaviyo", share: 1.6, base_share: 0.4 }],
         },
       ],
     };
     const check = checkSeoDataset(bad, ["aznude.com"]);
-    expect(check).toMatchObject({ duplicate_lists: 1, adult_top_sites: 1, co_usage_over_100: 1 });
+    expect(check).toMatchObject({ duplicate_lists: 1, adult_top_sites: 1, gambling_top_sites: 2, co_usage_over_100: 1 });
     expect(checkPassed(check)).toBe(false);
   });
 });

@@ -7,6 +7,7 @@ import {
   SNAPSHOT_FORMAT_VERSION,
   type SnapshotManifest,
 } from "../data/schema.js";
+import { tldSql } from "../data/tld.js";
 
 /** One row of technology_overrides (src/db/migrations/0003), as the pipeline applies it. */
 export interface TechnologyOverride {
@@ -43,8 +44,6 @@ export interface BuildOptions {
 const lit = (v: string) => `'${v.replaceAll("'", "''")}'`;
 const strList = (xs: string[] | null) => (xs ? `[${xs.map(lit).join(", ")}]::VARCHAR[]` : "NULL::VARCHAR[]");
 
-// Second-level suffixes common enough to matter for a TLD filter. Not a full public suffix list.
-const TWO_PART_TLDS = ["co.uk", "org.uk", "ac.uk", "com.au", "net.au", "org.au", "co.nz", "co.jp", "com.br", "com.mx", "co.in", "co.za", "com.ar", "com.tr", "com.cn", "com.sg"];
 
 /**
  * Turns BigQuery's raw extract into the snapshot the query service reads:
@@ -115,7 +114,7 @@ export async function buildSnapshot(opts: BuildOptions): Promise<SnapshotManifes
       FROM numbered`);
 
     // Sites: the raw rows repeat each site's columns once per technology.
-    const tldCase = `CASE ${TWO_PART_TLDS.map((t) => `WHEN suffix(domain, ${lit("." + t)}) THEN ${lit(t)}`).join(" ")} ELSE regexp_extract(domain, '[^.]+$') END`;
+    const tldCase = tldSql("domain");
     // Per-site columns repeat on every raw row. Aggregate them a slice of domains
     // at a time so the hash table fits in memory instead of spilling gigabytes.
     await db.run(`

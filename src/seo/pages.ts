@@ -728,8 +728,8 @@ ${others.map((x, i) => `          ${alternativeLine(t, x, i === 0)}`).join("\n")
         ? `${titleStart}: ${n(t.sites)} live ${examples.noun} (${month}) | WhichSitesUse`
         : `${titleStart}: ${n(t.sites)} websites (${month}) | WhichSitesUse`,
       description: examples
-        ? `${n(t.sites)} live ${t.name} ${examples.noun} from HTTP Archive's ${month} crawl, most visited first${
-            t.top_sites.length >= 3 ? `: ${t.top_sites.slice(0, 3).map((s) => s.domain).join(", ")} and more` : ""
+        ? `${heading} from HTTP Archive's ${month} crawl: ${n(t.sites)} live ${examples.noun}, most visited first${
+            t.top_sites.length >= 3 ? `, like ${listAnd(t.top_sites.slice(0, 3).map((s) => s.domain))}` : ""
           }. Real sites, not templates.`
         : `${n(t.sites)} websites ran ${t.name} in HTTP Archive's ${month} crawl. See the top sites using it${co.length >= 3 ? ", what they run alongside it" : ""} and pull the full list.`,
       indexable,

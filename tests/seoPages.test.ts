@@ -113,7 +113,7 @@ describe("technology page", () => {
     expect(html).toContain("<h2>Most visited Shopify stores</h2>");
     expect(html).toContain("What are some examples of Shopify stores?");
     expect(html).not.toContain("What are the biggest websites using Shopify?");
-    expect(html).toContain('<meta name="description" content="5 live Shopify stores from HTTP Archive&#39;s October 2026 crawl, most visited first: store-d.co.uk, shop-a.com, shop-h.com and more. Real sites, not templates.">');
+    expect(html).toContain('<meta name="description" content="Shopify store examples from HTTP Archive&#39;s October 2026 crawl: 5 live stores, most visited first, like store-d.co.uk, shop-a.com and shop-h.com. Real sites, not templates.">');
   });
 
   it("keeps the plain framing for pages without examples", () => {

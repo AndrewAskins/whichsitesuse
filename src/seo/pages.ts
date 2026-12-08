@@ -671,7 +671,7 @@ ${others.map((x, i) => `          ${alternativeLine(t, x, i === 0)}`).join("\n")
           examples
             ? {
                 q: `What are some examples of ${t.name} ${examples.noun}?`,
-                a: `${featured.length >= 3 ? `Well-known live ${examples.noun} running ${name} in HTTP Archive's ${esc(month)} crawl include ${listAnd(featured.map((d) => esc(d)))}. The most visited include ${listAnd(biggest)}.` : `Some of the most visited live ${examples.noun} running ${name} in HTTP Archive's ${esc(month)} crawl are ${listAnd(biggest)}.`} The full list has ${n(t.sites)}, ordered by Chrome UX Report popularity.`,
+                a: `${featured.length >= 3 ? `Well-known live ${examples.noun} running ${name} in HTTP Archive's ${esc(month)} crawl include ${listAnd(featured.map((d) => esc(d)))}. The most visited include ${listAnd(t.top_sites.filter((s) => !featured.includes(s.domain)).slice(0, 5).map((s) => esc(s.domain)))}.` : `Some of the most visited live ${examples.noun} running ${name} in HTTP Archive's ${esc(month)} crawl are ${listAnd(biggest)}.`} The full list has ${n(t.sites)}, ordered by Chrome UX Report popularity.`,
               }
             : { q: `What are the biggest websites using ${t.name}?`, a: `By Chrome UX Report popularity, the highest-ranked sites running ${name} include ${biggest.join(", ")}.` },
         ]

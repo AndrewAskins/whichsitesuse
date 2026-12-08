@@ -129,6 +129,8 @@ describe("technology page", () => {
       expect(html).toContain("Shopify store examples from HTTP Archive's October 2026 crawl include shop-h.com, store-e.com and shop-a.com, out of 5 live stores");
       expect(html).toContain("like shop-h.com, store-e.com and shop-a.com. Real sites, not templates.");
       expect(html).toContain("Well-known live stores running Shopify in HTTP Archive's October 2026 crawl include shop-h.com, store-e.com and shop-a.com.");
+      expect(html).toMatch(/shop-a\.com\. The most visited include store-d\.co\.uk[^.]*\./);
+      expect(html).not.toMatch(/The most visited include [^<]*shop-h\.com/);
       expect(html).toContain("<h2>Well-known and most visited Shopify stores</h2>");
       expect(html).toContain("Well-known sites running it include shop-h.com, store-e.com and shop-a.com.");
       const cards = [...html.matchAll(/<li class="seo-card">.*?<strong>(.*?)<\/strong>/g)].map((m) => m[1]);

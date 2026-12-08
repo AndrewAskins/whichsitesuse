@@ -84,18 +84,26 @@
     }, 2400);
   }
 
-  // Browse section: live site counts for the technology tiles, from the same data as the directory pages.
-  // The static tiles (name, category, logo) stand on their own if this call fails.
+  // Live site counts for the hero and the Browse tiles, from the same data as the directory pages,
+  // so the homepage never shows a different number than /companies-using/<slug>/. The static
+  // counts and tiles stand on their own if this call fails.
   var tiles = document.getElementById("tech-tiles");
-  if (tiles && window.fetch) {
-    var cards = Array.prototype.slice.call(tiles.querySelectorAll("a[data-slug]"));
-    var slugs = cards.map(function (a) { return a.getAttribute("data-slug"); });
+  var cards = tiles ? Array.prototype.slice.call(tiles.querySelectorAll("a[data-slug]")) : [];
+  var heroSlugs = techs.map(function (li) { return li.getAttribute("data-slug"); }).filter(Boolean);
+  var slugs = heroSlugs.concat(cards.map(function (a) { return a.getAttribute("data-slug"); }));
+  if (slugs.length && window.fetch) {
     fetch("/companies-using/technologies.json?slugs=" + encodeURIComponent(slugs.join(",")))
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (body) {
         if (!body || !body.technologies) return;
         var bySlug = {};
         body.technologies.forEach(function (t) { bySlug[t.slug] = t; });
+        techs.forEach(function (li) {
+          var t = bySlug[li.getAttribute("data-slug")];
+          if (!t || typeof t.sites !== "number") return;
+          li.setAttribute("data-count", t.sites.toLocaleString("en-US"));
+          if (count && word && word.textContent === li.getAttribute("data-tech")) count.textContent = li.getAttribute("data-count");
+        });
         cards.forEach(function (a) {
           var t = bySlug[a.getAttribute("data-slug")];
           if (!t) return;

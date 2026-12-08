@@ -85,16 +85,17 @@
         <div class="hero-copy">
           <p class="label">Website technology data for AI agents</p>
           <h1>Which sites use <span class="mark" id="tech-word">Shopify</span>?</h1>
-          <!-- The H1 cycles through these (sites per technology, HTTP Archive's November 2026 crawl) -->
+          <!-- The H1 cycles through these. lookup.js replaces each count with the live one from the
+               directory's data (/companies-using/technologies.json); these are the fallback. -->
           <ul id="tech-cycle" hidden>
-            <li data-tech="Shopify" data-count="756,868"></li>
-            <li data-tech="React" data-count="2,236,705"></li>
-            <li data-tech="HubSpot" data-count="334,592"></li>
-            <li data-tech="Stripe" data-count="208,351"></li>
-            <li data-tech="WordPress" data-count="4,622,807"></li>
-            <li data-tech="Next.js" data-count="736,627"></li>
+            <li data-tech="Shopify" data-slug="shopify" data-count="776,199"></li>
+            <li data-tech="React" data-slug="react" data-count="2,474,965"></li>
+            <li data-tech="HubSpot" data-slug="hubspot" data-count="389,828"></li>
+            <li data-tech="Stripe" data-slug="stripe" data-count="292,892"></li>
+            <li data-tech="WordPress" data-slug="wordpress" data-count="4,771,769"></li>
+            <li data-tech="Next.js" data-slug="next-js" data-count="776,020"></li>
           </ul>
-          <p class="answer" id="tech-answer"><strong id="tech-count">756,868</strong> sites in HTTP Archive's November 2026 crawl, and your AI agent can pull the whole list.</p>
+          <p class="answer" id="tech-answer"><strong id="tech-count">776,199</strong> sites in HTTP Archive's November 2026 crawl, and your AI agent can pull the whole list.</p>
           <p class="lede">Add the WhichSitesUse MCP server to Claude, ChatGPT or Cursor, and your agent can list every site running a technology or tell you what any domain is built with.</p>
 
           <div class="connect" id="connect">

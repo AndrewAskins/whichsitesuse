@@ -71,18 +71,63 @@ export const ADULT_DOMAIN_EXCEPTIONS: readonly string[] = ["essex", "sussex", "m
 
 /**
  * Substrings of a domain's registrable name ("2alexistogel" in 2alexistogel.com) that mark
- * it as a gambling site. Togel, judi, gacor and sbobet are Indonesian gambling spam.
+ * it as a gambling site. Togel, toto, judi, gacor, maxwin and sbobet are Indonesian gambling
+ * spam; the rest are sportsbooks, casinos and lotteries in several languages.
  */
-export const GAMBLING_DOMAIN_TERMS: readonly string[] = ["togel", "casino", "judi", "gacor", "sbobet", "slot"];
+export const GAMBLING_DOMAIN_TERMS: readonly string[] = [
+  "togel", "toto", "casino", "kasino", "judi", "gacor", "maxwin", "sbobet", "slot", "poker", "bingo", "jackpot",
+  "lotto", "lottery", "apuesta", "aposta", "betting", "wager", "melbet",
+];
 
 /**
- * Words that contain a gambling term but aren't gambling: Swedish and Danish castles (slott),
- * Dutch locks (sloten), sloths, slot cars, booking time slots, Judith, judicial and prejudice.
+ * "bet" as its own part of the name: at the start or end, or next to a digit or hyphen
+ * (betway, superbet, bet365, 1x-betpk, kingsofbets). Inside a word it's left alone (diabetes).
  */
-export const GAMBLING_DOMAIN_EXCEPTIONS: readonly string[] = ["slott", "sloten", "sloth", "slotcar", "timeslot", "judit", "judie", "judic"];
+export const GAMBLING_BET_PATTERN = "(^|[-0-9])bet|bets?($|[-0-9])";
+
+/**
+ * Words that contain a gambling term but aren't gambling, cut out of the name before matching:
+ * Swedish and Danish castles (slotten, slottet), slotted shelving, Dutch locks (sloten), sloths, slot cars, booking time
+ * slots, Judith, judicial, prejudice, motor and auto names (mototorque, autotoolworld), a Greek
+ * news site (pentapostagma), a Pokémon fan game, and names that start or end in "bet" without
+ * being bets (better, Betty, Betsey Johnson, Bettinardi, Bethesda, between, Betadine, alphabet,
+ * Tibet, sorbet, German bedding: bett1, bettwaren, Danish "selskabet").
+ */
+export const GAMBLING_DOMAIN_EXCEPTIONS: readonly string[] = [
+  "slotted", "slotten", "slottet", "slotts", "sloten", "sloth", "slotcar", "timeslot", "judit", "judie", "judic", "mototo", "autoto", "apostagma",
+  "pokerogue", "better", "betty", "betsey", "bettina", "bethe", "beth", "between", "betadine", "bett1", "bettw",
+  "alphabet", "alfabet", "tibet", "sorbet", "skabet",
+];
+
+/** Registrable names that are a term on their own but aren't gambling (TOTO, the toilet maker). */
+export const GAMBLING_NAME_EXCEPTIONS: readonly string[] = ["toto"];
 
 /** TLDs only gambling sites use (fon.bet). */
 export const GAMBLING_TLDS: readonly string[] = ["bet", "casino", "poker"];
+
+/**
+ * Country suffixes like co.tz, com.ph and co.mz, which TWO_PART_TLDS doesn't list (it only lists
+ * the common ones, and sites.tld depends on it). Without this, betpawa.co.tz reads as "co".
+ */
+const CC_SECOND_LEVEL = "\\.(co|com|net|org|gob|gov|ac|edu|or|ne)\\.[a-z]{2}$";
+const CC_SECOND_LEVEL_RE = new RegExp(CC_SECOND_LEVEL);
+
+/** The name the gambling test reads: "betpawa" for m.betpawa.co.tz, "shop" for shop.co.uk. */
+export function gamblingName(domain: string): string {
+  const d = domain.toLowerCase();
+  if (CC_SECOND_LEVEL_RE.test(d)) {
+    const rest = d.replace(CC_SECOND_LEVEL_RE, "");
+    return rest.slice(rest.lastIndexOf(".") + 1);
+  }
+  return registrableName(d);
+}
+
+/** gamblingName() as a DuckDB expression over a lowercase domain column or expression. */
+function gamblingNameSql(domain: string): string {
+  return `CASE WHEN regexp_matches(${domain}, '${CC_SECOND_LEVEL}') THEN regexp_extract(regexp_replace(${domain}, '${CC_SECOND_LEVEL}', ''), '[^.]*$') ELSE ${registrableNameSql(domain)} END`;
+}
+
+const GAMBLING_TERMS_RE = new RegExp(`${GAMBLING_DOMAIN_TERMS.join("|")}|${GAMBLING_BET_PATTERN}`);
 
 /**
  * The same test excludedSitesSql runs in SQL, for checking a published dataset (src/seo/check.ts).
@@ -91,9 +136,10 @@ export const GAMBLING_TLDS: readonly string[] = ["bet", "casino", "poker"];
 export function isGamblingDomain(domain: string): boolean {
   const tld = tldOf(domain);
   if (GAMBLING_TLDS.includes(tld)) return true;
-  let name = registrableName(domain, tld);
+  let name = gamblingName(domain);
+  if (GAMBLING_NAME_EXCEPTIONS.includes(name)) return false;
   for (const e of GAMBLING_DOMAIN_EXCEPTIONS) name = name.split(e).join("");
-  return GAMBLING_DOMAIN_TERMS.some((t) => name.includes(t));
+  return GAMBLING_TERMS_RE.test(name);
 }
 
 /** Strings as a SQL list ('a', 'b'), quotes doubled. Only for constants, never for input. */
@@ -117,7 +163,8 @@ export function excludedSitesSql(): string {
     UNION
     SELECT site_id FROM sites
     WHERE ${tldSql("lower(domain)")} IN (${sqlList(GAMBLING_TLDS)})
-      OR regexp_matches(regexp_replace(${registrableNameSql("lower(domain)")}, '${GAMBLING_DOMAIN_EXCEPTIONS.join("|")}', '', 'g'), '${GAMBLING_DOMAIN_TERMS.join("|")}')
+      OR (${gamblingNameSql("lower(domain)")} NOT IN (${sqlList(GAMBLING_NAME_EXCEPTIONS)})
+        AND regexp_matches(regexp_replace(${gamblingNameSql("lower(domain)")}, '${GAMBLING_DOMAIN_EXCEPTIONS.join("|")}', '', 'g'), '${GAMBLING_DOMAIN_TERMS.join("|")}|${GAMBLING_BET_PATTERN}'))
     UNION
     SELECT s.site_id FROM sites s JOIN adult_list a ON a.domain = s.domain
     UNION

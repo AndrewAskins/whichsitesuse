@@ -47,6 +47,8 @@
     })();
   </script>
   <!-- @end head -->
+  <link rel="stylesheet" href="/article.css">
+  <script src="/article.js" defer></script>
 
 </head>
 <body>
@@ -76,207 +78,157 @@
   </header>
   <!-- @end header -->
 
-  <main>
-    <section class="page-hero">
-      <div class="wrap">
-        <p class="crumbs"><a href="/">Home</a> / Wappalyzer alternative</p>
-        <p class="label">Compare</p>
-        <h1>A Wappalyzer alternative on the same open-source rules</h1>
-        <p class="lede">WhichSitesUse detects technologies with HTTP Archive's fork of the open-source Wappalyzer rules and sells lists by the site, through the browser, an MCP server or a REST API. Plans start at $49 a month against $250 for Wappalyzer Pro, though Wappalyzer still has contact data, CRM sync and a browser extension that we don't.</p>
-      </div>
-    </section>
+  <main class="article">
+    <header class="article-hero">
+      <p class="crumbs"><a href="/">Home</a> / Wappalyzer alternative</p>
+      <p class="label">Compare</p>
+      <h1>A Wappalyzer alternative on the same open-source rules</h1>
+      <p class="lede">WhichSitesUse detects technologies with HTTP Archive's fork of the open-source Wappalyzer rules and sells lists by the site, through the browser, an MCP server or a REST API. Plans start at $49 a month against $250 for Wappalyzer Pro, though Wappalyzer still has contact data, CRM sync and a browser extension that we don't.</p>
+    </header>
 
-    <section class="block" id="compare">
-      <div class="wrap">
+    <div class="article-body">
+      <nav class="article-toc" aria-label="On this page" hidden></nav>
+
+      <section class="article-section" id="compare">
         <p class="rule-label">// 01 &nbsp;Side by side</p>
-        <div class="split">
-          <div class="section-head">
-            <h2>WhichSitesUse and Wappalyzer side by side</h2>
-            <p class="intro">Wappalyzer's figures come from its <a href="https://www.wappalyzer.com/pricing/">pricing page</a>, <a href="https://www.wappalyzer.com/api/">API page</a> and <a href="https://www.wappalyzer.com/faq/lists/">lead list FAQ</a>, checked November 2026.</p>
-          </div>
-          <div>
-            <div class="table-wrap">
-              <table class="plan-table">
-                <thead>
-                  <tr><th scope="col"><span class="visually-hidden">Feature</span></th><th scope="col" class="is-rec">WhichSitesUse</th><th scope="col">Wappalyzer</th></tr>
-                </thead>
-                <tbody>
-                  <tr class="price-row"><th scope="row">Starting price</th><td class="is-rec"><strong>$49</strong> /mo</td><td><strong>$250</strong> /mo</td></tr>
-                  <tr><th scope="row">Monthly plans</th><td class="is-rec">$49, $149, $399, $999</td><td>$250, $450, $850 and up</td></tr>
-                  <tr><th scope="row">How you pay</th><td class="is-rec">1 credit per site, 2 per lookup</td><td>Plan limits plus API credits</td></tr>
-                  <tr><th scope="row">Technologies in a list</th><td class="is-rec">Any mix, on every plan</td><td>2 targets on Pro, unlimited on Business</td></tr>
-                  <tr><th scope="row">Unpaid option</th><td class="is-rec">250 credits once</td><td>50 lookups a month, sample lists</td></tr>
-                  <tr><th scope="row">Credit expiry</th><td class="is-rec">Monthly reset, top-ups last 12 months</td><td>Plan credits 60 days, bundles 365</td></tr>
-                  <tr><th scope="row">Detection rules</th><td class="is-rec">HTTP Archive's fork of the open rules</td><td>Wappalyzer's own rules</td></tr>
-                  <tr><th scope="row">Data source</th><td class="is-rec">HTTP Archive's monthly crawl</td><td>In-house crawlers plus extension data</td></tr>
-                  <tr><th scope="row">Freshness</th><td class="is-rec">Up to about 6 weeks old</td><td>Re-verified at least monthly (its aim)</td></tr>
-                  <tr><th scope="row">Sites covered</th><td class="is-rec">About 15 million</td><td>Not stated on the pages checked</td></tr>
-                  <tr><th scope="row">Core Web Vitals filters</th><td class="is-rec">Pass or fail LCP, INP, CLS</td><td>Not listed on the pages checked</td></tr>
-                  <tr><th scope="row">Contacts and company data</th><td class="is-rec">None</td><td>Yes, with email verification</td></tr>
-                  <tr><th scope="row">CRM integrations</th><td class="is-rec">None</td><td>Salesforce, HubSpot, Pipedrive</td></tr>
-                  <tr><th scope="row">Browser extension</th><td class="is-rec">No</td><td>Chrome, Firefox, Edge, Safari</td></tr>
-                  <tr><th scope="row">MCP and API</th><td class="is-rec">MCP server and REST API</td><td>Hosted MCP server and APIs</td></tr>
-                </tbody>
-              </table>
-            </div>
-            <p class="pricing-note">Sources: Wappalyzer's prices, plan limits, credit expiry and free account are from its <a href="https://www.wappalyzer.com/pricing/">pricing page</a>; its CRM integrations, extensions and contact fields from its <a href="https://www.wappalyzer.com/api/">API page</a>; its data source and freshness from its <a href="https://www.wappalyzer.com/faq/lists/">lead list FAQ</a>; and its MCP server from its <a href="https://www.wappalyzer.com/docs/integrations/mcp/">MCP docs</a>. Our coverage and rules come from <a href="https://almanac.httparchive.org/en/2025/methodology">HTTP Archive's methodology</a>.</p>
-            <p class="pricing-note">Wappalyzer is the broader sales product, with contacts, enrichment and an extension. WhichSitesUse is the cheaper way to get lists of domains by technology, with Core Web Vitals filters and a price you can see before you pull anything.</p>
-          </div>
+        <h2>WhichSitesUse and Wappalyzer side by side</h2>
+        <p class="intro">Wappalyzer's figures come from its <a href="https://www.wappalyzer.com/pricing/">pricing page</a>, <a href="https://www.wappalyzer.com/api/">API page</a> and <a href="https://www.wappalyzer.com/faq/lists/">lead list FAQ</a>, checked November 2026.</p>
+        <div class="table-wrap">
+          <table class="plan-table">
+            <thead>
+              <tr><th scope="col"><span class="visually-hidden">Feature</span></th><th scope="col" class="is-rec">WhichSitesUse</th><th scope="col">Wappalyzer</th></tr>
+            </thead>
+            <tbody>
+              <tr class="price-row"><th scope="row">Starting price</th><td class="is-rec"><strong>$49</strong> /mo</td><td><strong>$250</strong> /mo</td></tr>
+              <tr><th scope="row">Monthly plans</th><td class="is-rec">$49, $149, $399, $999</td><td>$250, $450, $850 and up</td></tr>
+              <tr><th scope="row">How you pay</th><td class="is-rec">1 credit per site, 2 per lookup</td><td>Plan limits plus API credits</td></tr>
+              <tr><th scope="row">Technologies in a list</th><td class="is-rec">Any mix, on every plan</td><td>2 targets on Pro, unlimited on Business</td></tr>
+              <tr><th scope="row">Unpaid option</th><td class="is-rec">250 credits once</td><td>50 lookups a month, sample lists</td></tr>
+              <tr><th scope="row">Credit expiry</th><td class="is-rec">Monthly reset, top-ups last 12 months</td><td>Plan credits 60 days, bundles 365</td></tr>
+              <tr><th scope="row">Detection rules</th><td class="is-rec">HTTP Archive's fork of the open rules</td><td>Wappalyzer's own rules</td></tr>
+              <tr><th scope="row">Data source</th><td class="is-rec">HTTP Archive's monthly crawl</td><td>In-house crawlers plus extension data</td></tr>
+              <tr><th scope="row">Freshness</th><td class="is-rec">Up to about 6 weeks old</td><td>Re-verified at least monthly (its aim)</td></tr>
+              <tr><th scope="row">Sites covered</th><td class="is-rec">About 15 million</td><td>Not stated on the pages checked</td></tr>
+              <tr><th scope="row">Core Web Vitals filters</th><td class="is-rec">Pass or fail LCP, INP, CLS</td><td>Not listed on the pages checked</td></tr>
+              <tr><th scope="row">Contacts and company data</th><td class="is-rec">None</td><td>Yes, with email verification</td></tr>
+              <tr><th scope="row">CRM integrations</th><td class="is-rec">None</td><td>Salesforce, HubSpot, Pipedrive</td></tr>
+              <tr><th scope="row">Browser extension</th><td class="is-rec">No</td><td>Chrome, Firefox, Edge, Safari</td></tr>
+              <tr><th scope="row">MCP and API</th><td class="is-rec">MCP server and REST API</td><td>Hosted MCP server and APIs</td></tr>
+            </tbody>
+          </table>
         </div>
-      </div>
-    </section>
+        <p class="pricing-note">Sources: Wappalyzer's prices, plan limits, credit expiry and free account are from its <a href="https://www.wappalyzer.com/pricing/">pricing page</a>; its CRM integrations, extensions and contact fields from its <a href="https://www.wappalyzer.com/api/">API page</a>; its data source and freshness from its <a href="https://www.wappalyzer.com/faq/lists/">lead list FAQ</a>; and its MCP server from its <a href="https://www.wappalyzer.com/docs/integrations/mcp/">MCP docs</a>. Our coverage and rules come from <a href="https://almanac.httparchive.org/en/2025/methodology">HTTP Archive's methodology</a>.</p>
+        <p class="pricing-note">Wappalyzer is the broader sales product, with contacts, enrichment and an extension. WhichSitesUse is the cheaper way to get lists of domains by technology, with Core Web Vitals filters and a price you can see before you pull anything.</p>
+      </section>
 
-    <section class="block" id="rules">
-      <div class="wrap">
+      <section class="article-section" id="rules">
         <p class="rule-label">// 02 &nbsp;Shared heritage</p>
-        <div class="split">
-          <div class="section-head">
-            <h2>How are the detection rules related?</h2>
-            <p class="intro">WhichSitesUse's detections come from <a href="https://github.com/HTTPArchive/wappalyzer">HTTP Archive's fork of the open-source Wappalyzer rules</a>, so the two share a starting point.</p>
-          </div>
-          <div class="prose">
-            <p>HTTP Archive keeps its own copy of the rules that the Wappalyzer project published as open source, and runs it on every monthly crawl. That fork covers about 3,900 technologies in 108 categories (see the <a href="https://github.com/HTTPArchive/wappalyzer">fork on GitHub</a>), and WhichSitesUse reads its results, so the technology names and categories will look familiar if you've used Wappalyzer. A lookup on allbirds.com in the November 2026 crawl, for example, which <a href="/#ask">our homepage shows</a>, lists 32 technologies under names like Shopify, Shop Pay, Vue.js, Tailwind CSS, Microsoft Clarity, Attentive and Google Tag Manager.</p>
-            <p>HTTP Archive maintains the fork and Wappalyzer maintains its commercial product, though, so a technology one of them recognises may be missing from the other, and two detections for the same site can disagree. We haven't measured how large that gap is, so if one technology matters a lot to you, look up a few sites you know run it before you buy a list.</p>
-            <!-- DATA NEEDED: a real spot check of the same few domains in WhichSitesUse and Wappalyzer (domains, date, what each detected) to show the size of the detection gap -->
-          </div>
-        </div>
-      </div>
-    </section>
+        <h2>How are the detection rules related?</h2>
+        <p class="intro">WhichSitesUse's detections come from <a href="https://github.com/HTTPArchive/wappalyzer">HTTP Archive's fork of the open-source Wappalyzer rules</a>, so the two share a starting point.</p>
+        <p>HTTP Archive keeps its own copy of the rules that the Wappalyzer project published as open source, and runs it on every monthly crawl. That fork covers about 3,900 technologies in 108 categories (see the <a href="https://github.com/HTTPArchive/wappalyzer">fork on GitHub</a>), and WhichSitesUse reads its results, so the technology names and categories will look familiar if you've used Wappalyzer. A lookup on allbirds.com in the November 2026 crawl, for example, which <a href="/#ask">our homepage shows</a>, lists 32 technologies under names like Shopify, Shop Pay, Vue.js, Tailwind CSS, Microsoft Clarity, Attentive and Google Tag Manager.</p>
+        <p>HTTP Archive maintains the fork and Wappalyzer maintains its commercial product, though, so a technology one of them recognises may be missing from the other, and two detections for the same site can disagree. We haven't measured how large that gap is, so if one technology matters a lot to you, look up a few sites you know run it before you buy a list.</p>
+        <!-- DATA NEEDED: a real spot check of the same few domains in WhichSitesUse and Wappalyzer (domains, date, what each detected) to show the size of the detection gap -->
+      </section>
 
-    <section class="block" id="cost">
-      <div class="wrap">
+      <section class="article-section" id="cost">
         <p class="rule-label">// 03 &nbsp;Cost</p>
-        <div class="split">
-          <div class="section-head">
-            <h2>What does a list cost on each?</h2>
-            <p class="intro">On WhichSitesUse, a list of 500 Shopify stores is 500 credits, about $1.24 on the Growth plan.</p>
-          </div>
-          <div class="prose">
-            <p>Each site in a list costs one credit and a single domain lookup costs two. Counts, technology search, balance checks and "not covered" lookups are free, so <code>count_sites</code> can tell you how many of the 756,868 Shopify sites in the November 2026 crawl match your filters, and what the full list would cost, before you spend anything.</p>
-            <p>Wappalyzer prices by plan instead. Pro at $250 a month gives one user lead lists for 2 technology targets, 5,000 technology lookups and 5,000 email verifications, and Business at $450 gives five users unlimited targets with 20,000 lookups, 20,000 verifications and 20,000 API credits. We couldn't find a per-site price for downloading a full list on its pricing page, so we haven't put a per-row figure next to ours.</p>
-            <div class="table-wrap">
-              <table>
-                <thead><tr><th scope="col">WhichSitesUse plan</th><th scope="col" class="num">Credits a month</th><th scope="col" class="num">Price</th><th scope="col" class="num">Per 1,000 sites</th></tr></thead>
-                <tbody>
-                  <tr><td>Starter</td><td class="num">15,000</td><td class="num">$49</td><td class="num">$3.27</td></tr>
-                  <tr><td>Growth</td><td class="num">60,000</td><td class="num">$149</td><td class="num">$2.48</td></tr>
-                  <tr><td>Pro</td><td class="num">200,000</td><td class="num">$399</td><td class="num">$2.00</td></tr>
-                  <tr><td>Scale</td><td class="num">750,000</td><td class="num">$999</td><td class="num">$1.33</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
+        <h2>What does a list cost on each?</h2>
+        <p class="intro">On WhichSitesUse, a list of 500 Shopify stores is 500 credits, about $1.24 on the Growth plan.</p>
+        <p>Each site in a list costs one credit and a single domain lookup costs two. Counts, technology search, balance checks and "not covered" lookups are free, so <code>count_sites</code> can tell you how many of the 756,868 Shopify sites in the November 2026 crawl match your filters, and what the full list would cost, before you spend anything.</p>
+        <p>Wappalyzer prices by plan instead. Pro at $250 a month gives one user lead lists for 2 technology targets, 5,000 technology lookups and 5,000 email verifications, and Business at $450 gives five users unlimited targets with 20,000 lookups, 20,000 verifications and 20,000 API credits. We couldn't find a per-site price for downloading a full list on its pricing page, so we haven't put a per-row figure next to ours.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th scope="col">WhichSitesUse plan</th><th scope="col" class="num">Credits a month</th><th scope="col" class="num">Price</th><th scope="col" class="num">Per 1,000 sites</th></tr></thead>
+            <tbody>
+              <tr><td>Starter</td><td class="num">15,000</td><td class="num">$49</td><td class="num">$3.27</td></tr>
+              <tr><td>Growth</td><td class="num">60,000</td><td class="num">$149</td><td class="num">$2.48</td></tr>
+              <tr><td>Pro</td><td class="num">200,000</td><td class="num">$399</td><td class="num">$2.00</td></tr>
+              <tr><td>Scale</td><td class="num">750,000</td><td class="num">$999</td><td class="num">$1.33</td></tr>
+            </tbody>
+          </table>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <section class="block" id="agents">
-      <div class="wrap">
+      <section class="article-section" id="agents">
         <p class="rule-label">// 04 &nbsp;For agents</p>
-        <div class="split">
-          <div class="section-head">
-            <h2>Built for agents and scripts to call</h2>
-            <p class="intro">Wappalyzer has a hosted MCP server too, so what's different here is the billing and the spend controls rather than access.</p>
-          </div>
-          <div>
-            <ol class="steps">
-              <li><span><code>find_technologies</code> matches a plain name to the exact technology for free, and flags cases where two products share a name.</span></li>
-              <li><span><code>count_sites</code> says how many sites match and what the full list would cost, also for free.</span></li>
-              <li><span><code>search_sites</code> pulls the list at one credit per site and stops at the <code>max_credits</code> limit you set.</span></li>
-              <li><span><code>lookup_domain</code> returns one domain's stack for 2 credits, or nothing charged when it isn't covered.</span></li>
-              <li><span><code>buy_credits</code> sends a person a checkout link to approve, because an agent can't pay on its own.</span></li>
-            </ol>
-            <p class="config-note">Responses are typed and paginated, and each one carries the crawl date, the credits used and the balance left. Connection details for Claude, Cursor and other MCP clients are in the <a href="/docs/">docs</a>.</p>
-          </div>
-        </div>
-      </div>
-    </section>
+        <h2>Built for agents and scripts to call</h2>
+        <p class="intro">Wappalyzer has a hosted MCP server too, so what's different here is the billing and the spend controls rather than access.</p>
+        <ol class="steps">
+          <li><span><code>find_technologies</code> matches a plain name to the exact technology for free, and flags cases where two products share a name.</span></li>
+          <li><span><code>count_sites</code> says how many sites match and what the full list would cost, also for free.</span></li>
+          <li><span><code>search_sites</code> pulls the list at one credit per site and stops at the <code>max_credits</code> limit you set.</span></li>
+          <li><span><code>lookup_domain</code> returns one domain's stack for 2 credits, or nothing charged when it isn't covered.</span></li>
+          <li><span><code>buy_credits</code> sends a person a checkout link to approve, because an agent can't pay on its own.</span></li>
+        </ol>
+        <p class="config-note">Responses are typed and paginated, and each one carries the crawl date, the credits used and the balance left. Connection details for Claude, Cursor and other MCP clients are in the <a href="/docs/">docs</a>.</p>
+      </section>
 
-    <section class="block" id="wappalyzer-wins">
-      <div class="wrap">
+      <section class="article-section" id="wappalyzer-wins">
         <p class="rule-label">// 05 &nbsp;Where Wappalyzer wins</p>
-        <div class="split">
-          <div class="section-head">
-            <h2>When is Wappalyzer the better buy?</h2>
-            <p class="intro">If one of these is what you're paying for, Wappalyzer will serve you better than we can.</p>
+        <h2>When is Wappalyzer the better buy?</h2>
+        <p class="intro">If one of these is what you're paying for, Wappalyzer will serve you better than we can.</p>
+        <div class="rows">
+          <div class="row">
+            <h3>You need people to contact</h3>
+            <p>Wappalyzer's lists and API can include company details, emails, phone numbers and social profiles, and it verifies email addresses. WhichSitesUse returns domains and what they run, with no contact or company data at all.</p>
           </div>
-          <div class="rows">
-            <div class="row">
-              <h3>You need people to contact</h3>
-              <p>Wappalyzer's lists and API can include company details, emails, phone numbers and social profiles, and it verifies email addresses. WhichSitesUse returns domains and what they run, with no contact or company data at all.</p>
-            </div>
-            <div class="row">
-              <h3>You want the data inside your CRM</h3>
-              <p>Wappalyzer enriches Salesforce, HubSpot and Pipedrive records and connects to Zapier, Make and Pabbly. We have no CRM integrations, so you'd move a CSV or call the API yourself.</p>
-            </div>
-            <div class="row">
-              <h3>You check sites as you browse</h3>
-              <p>The Wappalyzer extension shows a page's stack while you're on it. We have a free lookup on the homepage and nothing that runs in your browser.</p>
-            </div>
-            <div class="row">
-              <h3>You need fresher or wider coverage</h3>
-              <p>Wappalyzer says it re-verifies technologies at least monthly and uses extension data to reach pages ordinary crawlers miss. Our data is a monthly HTTP Archive snapshot that can be up to about six weeks old, and sites with little Chrome traffic are often missing from it.</p>
-            </div>
+          <div class="row">
+            <h3>You want the data inside your CRM</h3>
+            <p>Wappalyzer enriches Salesforce, HubSpot and Pipedrive records and connects to Zapier, Make and Pabbly. We have no CRM integrations, so you'd move a CSV or call the API yourself.</p>
+          </div>
+          <div class="row">
+            <h3>You check sites as you browse</h3>
+            <p>The Wappalyzer extension shows a page's stack while you're on it. We have a free lookup on the homepage and nothing that runs in your browser.</p>
+          </div>
+          <div class="row">
+            <h3>You need fresher or wider coverage</h3>
+            <p>Wappalyzer says it re-verifies technologies at least monthly and uses extension data to reach pages ordinary crawlers miss. Our data is a monthly HTTP Archive snapshot that can be up to about six weeks old, and sites with little Chrome traffic are often missing from it.</p>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <section class="block" id="choose">
-      <div class="wrap">
+      <section class="article-section" id="choose">
         <p class="rule-label">// 06 &nbsp;Who should pick which</p>
-        <div class="split">
-          <div class="section-head">
-            <h2>Which one fits your team?</h2>
-            <p class="intro">Some teams will reasonably use both: WhichSitesUse to build and size the list, and a contact tool to find the people.</p>
-          </div>
-          <div class="card-grid">
-            <div><h3>Platform agency</h3><p>WhichSitesUse fits, since a Shopify or WordPress shop mainly needs domains on its platform, cut by popularity and TLD. See the <a href="/companies-using/shopify/">Shopify list</a>.</p></div>
-            <div><h3>SaaS team tracking a competitor</h3><p>WhichSitesUse fits for sites that run a competitor's tool and not yours, with the count and price shown before you pull.</p></div>
-            <div><h3>Developer wiring up an agent</h3><p>Either works over MCP, and WhichSitesUse costs less per row and caps spend with <code>max_credits</code>.</p></div>
-            <div><h3>Sales team booking meetings</h3><p>Wappalyzer fits better, because verified contacts pushed into the CRM are the job and we don't have contacts.</p></div>
-          </div>
+        <h2>Which one fits your team?</h2>
+        <p class="intro">Some teams will reasonably use both: WhichSitesUse to build and size the list, and a contact tool to find the people.</p>
+        <div class="card-grid">
+          <div><h3>Platform agency</h3><p>WhichSitesUse fits, since a Shopify or WordPress shop mainly needs domains on its platform, cut by popularity and TLD. See the <a href="/companies-using/shopify/">Shopify list</a>.</p></div>
+          <div><h3>SaaS team tracking a competitor</h3><p>WhichSitesUse fits for sites that run a competitor's tool and not yours, with the count and price shown before you pull.</p></div>
+          <div><h3>Developer wiring up an agent</h3><p>Either works over MCP, and WhichSitesUse costs less per row and caps spend with <code>max_credits</code>.</p></div>
+          <div><h3>Sales team booking meetings</h3><p>Wappalyzer fits better, because verified contacts pushed into the CRM are the job and we don't have contacts.</p></div>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <section class="block" id="faq">
-      <div class="wrap">
+      <section class="article-section" id="faq">
         <p class="rule-label">// 07 &nbsp;Questions</p>
-        <div class="split">
-          <div class="section-head">
-            <h2>Common questions</h2>
-          </div>
-          <div>
-            <div class="faq-list">
-              <details>
-                <summary><h3>Is Wappalyzer still free?</h3></summary>
-                <p>Partly. A free Wappalyzer account includes 50 lookups and email verifications a month, 5 website alerts and sample lead lists, and lead lists, APIs and CRM integrations need a paid plan (checked November 2026 on wappalyzer.com/pricing).</p>
-              </details>
-              <details>
-                <summary><h3>Does WhichSitesUse use Wappalyzer's data?</h3></summary>
-                <p>No. Detections come from HTTP Archive's public monthly crawl, which runs HTTP Archive's own fork of the open-source Wappalyzer rules. WhichSitesUse doesn't buy or resell anything from Wappalyzer's service.</p>
-              </details>
-              <details>
-                <summary><h3>Is there a WhichSitesUse browser extension?</h3></summary>
-                <p>No. The closest thing is the free lookup on <a href="/">the WhichSitesUse homepage</a>, which needs no account. If you want a stack readout on every page you visit, Wappalyzer's extension is the better tool for that.</p>
-              </details>
-              <details>
-                <summary><h3>Will technology counts match Wappalyzer's?</h3></summary>
-                <p>Not exactly, because the two use different crawls and separately maintained rules. WhichSitesUse counts sites in HTTP Archive's crawl of about 15 million sites with real Chrome traffic, so a count is a share of that crawl rather than of the whole web. The <a href="/technographics/">technographics guide</a> explains what that means for a list.</p>
-              </details>
-            </div>
-            <div class="free-grant">
-              <div>
-                <h3>Start with 250 free credits</h3>
-                <p>Sign up with your work email and pull a real list from your own market before you pay a cent.</p>
-              </div>
-              <a class="btn btn-primary" href="https://api.whichsitesuse.com/signup">Get 250 free credits</a>
-            </div>
-          </div>
+        <h2>Common questions</h2>
+        <div class="faq-list">
+          <details>
+            <summary><h3>Is Wappalyzer still free?</h3></summary>
+            <p>Partly. A free Wappalyzer account includes 50 lookups and email verifications a month, 5 website alerts and sample lead lists, and lead lists, APIs and CRM integrations need a paid plan (checked November 2026 on wappalyzer.com/pricing).</p>
+          </details>
+          <details>
+            <summary><h3>Does WhichSitesUse use Wappalyzer's data?</h3></summary>
+            <p>No. Detections come from HTTP Archive's public monthly crawl, which runs HTTP Archive's own fork of the open-source Wappalyzer rules. WhichSitesUse doesn't buy or resell anything from Wappalyzer's service.</p>
+          </details>
+          <details>
+            <summary><h3>Is there a WhichSitesUse browser extension?</h3></summary>
+            <p>No. The closest thing is the free lookup on <a href="/">the WhichSitesUse homepage</a>, which needs no account. If you want a stack readout on every page you visit, Wappalyzer's extension is the better tool for that.</p>
+          </details>
+          <details>
+            <summary><h3>Will technology counts match Wappalyzer's?</h3></summary>
+            <p>Not exactly, because the two use different crawls and separately maintained rules. WhichSitesUse counts sites in HTTP Archive's crawl of about 15 million sites with real Chrome traffic, so a count is a share of that crawl rather than of the whole web. The <a href="/technographics/">technographics guide</a> explains what that means for a list.</p>
+          </details>
         </div>
-      </div>
-    </section>
+        <div class="free-grant">
+          <div>
+            <h3>Start with 250 free credits</h3>
+            <p>Sign up with your work email and pull a real list from your own market before you pay a cent.</p>
+          </div>
+          <a class="btn btn-primary" href="https://api.whichsitesuse.com/signup">Get 250 free credits</a>
+        </div>
+      </section>
+    </div>
   </main>
 
   <!-- @partial footer -->

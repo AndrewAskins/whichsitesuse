@@ -1,0 +1,139 @@
+/* Article layout: one reading column for long-form pages (comparisons, guides, blog posts).
+   Tokens, buttons, tables, rows, steps and the FAQ come from styles.css; this file only sets the column,
+   the type scale for reading and how wide blocks (tables, card grids, code) break out of the column.
+   Markup: see scripts/site-article-template.html. */
+
+.article {
+  --content: 680px;        /* about 70 characters of 18px Geist */
+  --wide-pad: 0px;         /* how far tables, grids and code reach past the text on each side */
+  --article-cols:
+    [full-start] minmax(var(--gutter), 1fr)
+    [wide-start] minmax(0, var(--wide-pad))
+    [content-start] minmax(0, var(--content))
+    [content-end] minmax(0, var(--wide-pad))
+    [wide-end] minmax(var(--gutter), 1fr) [full-end];
+}
+@media (min-width: 1000px) { .article { --wide-pad: 100px; } }
+
+.article-hero,
+.article-section { display: grid; grid-template-columns: var(--article-cols); }
+.article-hero > *,
+.article-section > * { grid-column: content; min-width: 0; }
+.article-section > .table-wrap,
+.article-section > .card-grid,
+.article-section > .example-grid,
+.article-section > pre.config { grid-column: wide; }
+
+/* Hero: full-bleed dot texture with a rule under it; the text sits in the reading column */
+.article-hero {
+  padding: clamp(48px, 6vw, 88px) 0 clamp(40px, 5vw, 64px);
+  background-image: radial-gradient(var(--dot) 1px, transparent 1.2px);
+  background-size: 24px 24px;
+  background-position: -12px -12px;
+  border-bottom: 1px solid var(--rule);
+}
+.article-hero .crumbs { margin-bottom: var(--s5); }
+.article-hero .label {
+  justify-self: start; margin: 0 0 var(--s4); padding: 5px 8px 4px;
+  background: var(--moon); color: var(--on-moon); line-height: 1;
+}
+.article-hero h1 { font-size: clamp(36px, 5vw, 60px); line-height: 1.06; letter-spacing: -0.035em; max-width: none; text-wrap: pretty; }
+.article-hero .lede { margin: var(--s4) 0 0; max-width: none; font-size: clamp(18px, 1.5vw, 21px); line-height: 1.6; color: var(--muted); }
+
+/* Body: sections stacked in one column, each opened by its numbered rule */
+.article-body { position: relative; padding-bottom: var(--s8); }
+.article-section { padding-top: clamp(56px, 7vw, 96px); font-size: 18px; line-height: 1.72; scroll-margin-top: var(--s4); }
+.article-section > p { margin: 0 0 1.1em; }
+.article-section > p:last-child { margin-bottom: 0; }
+
+.article-section > .rule-label { display: flex; align-items: center; gap: 10px; margin: 0 0 var(--s5); }
+.article-section > .rule-label::before { content: ""; flex: none; width: 8px; height: 8px; background: var(--moon); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 18%, transparent); }
+.article-section > h2 { font-size: clamp(28px, 3.2vw, 40px); line-height: 1.12; letter-spacing: -0.028em; max-width: none; margin: 0 0 var(--s4); }
+.article-section > h3 { font-size: 22px; font-weight: 600; letter-spacing: -0.015em; margin: var(--s6) 0 var(--s3); }
+
+/* The section's answer: the first thing to read, set larger with a moon rule */
+.article-section > .intro {
+  margin: 0 0 var(--s5); padding-left: 20px; border-left: 3px solid var(--moon);
+  font-size: 20px; line-height: 1.55; color: var(--ink);
+}
+
+/* Lists in the running text */
+.article-section > ul:not([class]), .article-section > ol:not([class]) { list-style: revert; padding-left: 1.3em; margin: 0 0 1.1em; }
+.article-section > ul:not([class]) li, .article-section > ol:not([class]) li { margin-bottom: var(--s2); }
+.article-section > .filters { margin: 0 0 1.1em; }
+.article-section > .filters li { max-width: none; }
+
+/* Notes under tables and lists: sources, fine print */
+.article-section > .pricing-note,
+.article-section > .config-note { margin: var(--s4) 0 0; max-width: none; font: 400 15px/1.65 var(--sans); color: var(--muted); }
+.article-section > .pricing-note + .pricing-note,
+.article-section > .config-note + .config-note { margin-top: var(--s3); }
+.article-section > .config-note code { font-size: 0.86em; }
+
+/* Tables: break out of the text column, wrap their cells, sit on a shadow */
+.article-section > .table-wrap { margin: var(--s5) 0; box-shadow: var(--shadow); }
+.article-section > .table-wrap:last-child { margin-bottom: 0; }
+.article-section > .table-wrap + p { margin-top: 0; }
+.article .plan-table th, .article .plan-table td { white-space: normal; }
+.article .plan-table tbody th { width: 26%; }
+.article .plan-table td { width: 37%; }
+
+/* Ruled rows, steps and FAQ keep their styles.css look at reading size */
+.article-section > .rows { margin-top: var(--s2); }
+.article-section .row:first-child { padding-top: var(--s5); }
+.article-section .row h3 { font-size: 22px; }
+.article-section .row p { max-width: none; }
+.article-section > .steps { margin-top: var(--s2); }
+.article-section > .faq-list { margin-top: var(--s2); }
+.article-section .faq-list summary h3 { font-size: 19px; font-weight: 500; }
+.article-section .faq-list details p { max-width: none; }
+
+/* Card and example grids: two across in the wide column */
+.article-section > .card-grid,
+.article-section > .example-grid { margin: var(--s3) 0 0; grid-template-columns: repeat(2, minmax(0, 1fr)); box-shadow: var(--shadow); }
+.article-section > .card-grid > div { background: var(--surface); }
+.article-section .card-grid h3 { font-size: 18px; font-weight: 600; }
+.article-section .card-grid p { font-size: 16px; line-height: 1.6; }
+.article-section .example .what { font-size: 18px; }
+@media (max-width: 640px) {
+  .article-section > .card-grid,
+  .article-section > .example-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Code: long names and URLs in running text wrap instead of pushing the column wider */
+.article-section > :not(pre) code { overflow-wrap: anywhere; }
+.article-section > pre.config { margin: var(--s5) 0; }
+
+/* Call to action at the end of the article */
+.article-section > .free-grant { margin-top: var(--s6); flex-direction: column; align-items: flex-start; gap: var(--s4); }
+
+/* Contents rail: wide screens only, in the margin left of the wide column; filled by article.js */
+.article-toc { display: none; }
+@media (min-width: 1360px) {
+  .article-toc:not([hidden]) {
+    display: block; position: absolute; top: 0; bottom: 0;
+    left: var(--gutter);
+    width: calc((100% - var(--content)) / 2 - var(--wide-pad) - var(--gutter) - 40px);
+    padding-top: clamp(56px, 7vw, 96px);
+  }
+}
+.toc-inner { position: sticky; top: var(--s5); }
+.toc-title { margin: 0 0 var(--s3); }
+.article-toc ol { border-top: 1px solid var(--rule); }
+.article-toc li { border-bottom: 1px solid var(--line); }
+.article-toc a {
+  display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 6px; padding: 9px 0;
+  font: 500 11px/1.45 var(--mono); letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--muted); text-decoration: none;
+}
+.article-toc a:hover { color: var(--ink); }
+.article-toc a[aria-current="true"] { color: var(--ink); }
+.article-toc a[aria-current="true"] .toc-n { background: var(--moon); color: var(--on-moon); }
+.toc-n { align-self: start; text-align: center; padding: 1px 0; }
+
+@media (max-width: 640px) {
+  .article-section { font-size: 17px; }
+  .article-section > .intro { font-size: 18px; padding-left: 16px; }
+  .article-section > .table-wrap { margin-left: calc(var(--gutter) * -1); margin-right: calc(var(--gutter) * -1); box-shadow: none; }
+  .article-section > .table-wrap table { border-left: 0; border-right: 0; }
+}

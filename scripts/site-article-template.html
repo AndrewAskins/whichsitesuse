@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PAGE TITLE | WhichSitesUse</title>
+  <meta name="description" content="META DESCRIPTION">
+  <link rel="canonical" href="https://whichsitesuse.com/PATH/">
+
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://whichsitesuse.com/PATH/">
+  <meta property="og:title" content="OG TITLE">
+  <meta property="og:description" content="OG DESCRIPTION">
+  <meta name="twitter:card" content="summary">
+
+  <!-- @partial head -->
+  <!-- @end head -->
+  <link rel="stylesheet" href="/article.css">
+  <script src="/article.js" defer></script>
+
+  <script type="application/ld+json">
+  [JSON-LD for this page: BreadcrumbList plus Article, and FAQPage when it has a FAQ]
+  </script>
+</head>
+<body>
+  <!-- @partial header -->
+  <!-- @end header -->
+
+  <!-- Article layout (comparison pages, guides, blog posts): one reading column. site/article.css styles it.
+       Every block sits in the text column; .table-wrap, .card-grid, .example-grid and pre.config reach wider on desktop.
+       article.js builds the "On this page" rail from each section's rule-label, so name sections there only. -->
+  <main class="article">
+    <header class="article-hero">
+      <p class="crumbs"><a href="/">Home</a> / <a href="/PARENT/">Parent</a> / This page</p>
+      <p class="label">SHORT MONO LABEL</p>
+      <h1>H1</h1>
+      <p class="lede">One or two sentences that say what the page gives the reader.</p>
+    </header>
+
+    <div class="article-body">
+      <nav class="article-toc" aria-label="On this page" hidden></nav>
+
+      <section class="article-section" id="SECTION-ID">
+        <p class="rule-label">// 01 &nbsp;Section label</p>
+        <h2>Section heading</h2>
+        <p class="intro">Optional: the section's answer in one or two sentences, shown larger with a moon rule.</p>
+        <p>Body copy. Tables go in <code>&lt;div class="table-wrap"&gt;&lt;table&gt;</code>; numbers get <code>class="num"</code>.</p>
+        <h3>Optional subheading</h3>
+        <p>More body copy. Ruled rows (.rows/.row), numbered steps (ol.steps), notes (.pricing-note), the FAQ (.faq-list) and the free credits box (.free-grant) all work here.</p>
+      </section>
+    </div>
+  </main>
+
+  <!-- @partial footer -->
+  <!-- @end footer -->
+
+  <script>document.getElementById("year").textContent = String(new Date().getFullYear());</script>
+</body>
+</html>

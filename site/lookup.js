@@ -89,7 +89,7 @@
   // counts and tiles stand on their own if this call fails.
   var tiles = document.getElementById("tech-tiles");
   var cards = tiles ? Array.prototype.slice.call(tiles.querySelectorAll("a[data-slug]")) : [];
-  var heroSlugs = techs.map(function (li) { return li.getAttribute("data-slug"); }).filter(Boolean);
+  var heroSlugs = techs.map(function (li) { return li.getAttribute("data-tech-slug"); }).filter(Boolean);
   var slugs = heroSlugs.concat(cards.map(function (a) { return a.getAttribute("data-slug"); }));
   if (slugs.length && window.fetch) {
     fetch("/companies-using/technologies.json?slugs=" + encodeURIComponent(slugs.join(",")))
@@ -99,7 +99,7 @@
         var bySlug = {};
         body.technologies.forEach(function (t) { bySlug[t.slug] = t; });
         techs.forEach(function (li) {
-          var t = bySlug[li.getAttribute("data-slug")];
+          var t = bySlug[li.getAttribute("data-tech-slug")];
           if (!t || typeof t.sites !== "number") return;
           li.setAttribute("data-count", t.sites.toLocaleString("en-US"));
           if (count && word && word.textContent === li.getAttribute("data-tech")) count.textContent = li.getAttribute("data-count");

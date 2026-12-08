@@ -18,6 +18,9 @@ export interface SeoRules {
   cwvMinTested: number;
   maxVersions: number;
   maxTlds: number;
+  trendMonths: number;
+  maxCountries: number;
+  maxCompare: number;
 }
 
 export const SEO_RULES: Readonly<SeoRules> = {
@@ -49,6 +52,36 @@ export const SEO_RULES: Readonly<SeoRules> = {
   /** Version and TLD rows shown. */
   maxVersions: 6,
   maxTlds: 6,
+  /** Months of Tech Report history drawn on a technology page. */
+  trendMonths: 25,
+  /** Countries listed in the geo breakdown. */
+  maxCountries: 10,
+  /** Other technologies from its main category in the comparison table. */
+  maxCompare: 5,
 };
+
+/**
+ * Detections that describe a feature rather than a product ("Cart Functionality" fires on any
+ * site with a cart). They keep their own pages but are left out of category rankings and tables.
+ */
+export const GENERIC_TECHS: ReadonlySet<string> = new Set(["cart-functionality"]);
+
+/**
+ * Categories of plumbing that most sites run (CDNs, HSTS, HTTP/3, polyfills). They crowd out the
+ * useful companions in "Often used with", so that block leaves them out while it has enough else.
+ */
+export const INFRA_CATEGORIES: ReadonlySet<string> = new Set([
+  "CDN",
+  "Security",
+  "Miscellaneous",
+  "JavaScript libraries",
+  "Performance",
+  "Web servers",
+  "Reverse proxies",
+  "Caching",
+  "Programming languages",
+  "Operating systems",
+  "Font scripts",
+]);
 
 export const SITE_ORIGIN = "https://whichsitesuse.com";

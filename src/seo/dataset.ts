@@ -44,6 +44,27 @@ export interface SeoTechnology {
   cwv: CwvCount;
   versions: { version: string; sites: number }[];
   tlds: { tld: string; sites: number }[];
+  /**
+   * Monthly origins from HTTP Archive's Tech Report (origins with Chrome UX Report data, so lower
+   * than `sites`), oldest first. Missing or null when the Tech Report has no series for it.
+   */
+  trend?: TrendPoint[] | null;
+  /** Countries whose Chrome users visit the most of its sites, from the Tech Report's geo breakdown. */
+  geo?: GeoBreakdown | null;
+}
+
+export interface TrendPoint {
+  /** YYYY-MM */
+  month: string;
+  mobile: number;
+  desktop: number;
+}
+
+export interface GeoBreakdown {
+  /** Every origin with mobile field data, and how many pass all three Core Web Vitals. */
+  all: { origins: number; good: number };
+  /** Most origins first. A site counts in every country its visitors come from. */
+  countries: { country: string; origins: number; good: number }[];
 }
 
 export interface SeoCategory {

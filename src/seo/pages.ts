@@ -1,7 +1,7 @@
 import { TECH_ICON_BASE } from "./catalog.js";
 import { logoUrl } from "./logos.js";
-import { SEO_RULES, type SeoRules } from "./config.js";
-import type { RankRow, SeoCategory, SeoDataset, SeoTechnology } from "./dataset.js";
+import { GENERIC_TECHS, INFRA_CATEGORIES, SEO_RULES, type SeoRules } from "./config.js";
+import type { GeoBreakdown, RankRow, SeoCategory, SeoDataset, SeoTechnology, TrendPoint } from "./dataset.js";
 import { absolute, esc, jsonLd, renderShell, type Crumb } from "./layout.js";
 import { dataset, faqPage, itemList } from "./schema.js";
 import { TECH_PAGE_OVERRIDES } from "./overrides.js";
@@ -90,6 +90,25 @@ export class PagePlan {
       .map((c) => this.categoryByName.get(c))
       .filter((c): c is SeoCategory => c !== undefined)
       .sort((a, b) => b.sites_estimate - a.sites_estimate);
+  }
+
+  /**
+   * The category a technology is best known for: the one where it holds the largest share of
+   * sites (Shopify is 18% of ecommerce but 10% of CMS), so its comparisons are like for like.
+   */
+  mainCategory(t: SeoTechnology): SeoCategory | undefined {
+    let best: SeoCategory | undefined;
+    let bestShare = -1;
+    for (const c of this.categoriesFor(t)) {
+      const share = c.sites_estimate > 0 ? t.sites / c.sites_estimate : 0;
+      if (share > bestShare) [best, bestShare] = [c, share];
+    }
+    return best;
+  }
+
+  /** A category's technologies without generic detections, most sites first. */
+  ranked(c: SeoCategory): SeoTechnology[] {
+    return c.technologies.filter((s) => !GENERIC_TECHS.has(s)).map((s) => this.tech.get(s)!);
   }
 
   sitemapPaths(): string[] {
@@ -192,6 +211,75 @@ function changeSentence(t: SeoTechnology, previousMonth: string): string {
   return ` That's ${n(Math.abs(diff))} ${diff > 0 ? "more" : "fewer"} than ${previousMonth} (${diff > 0 ? "+" : "-"}${pct(Math.abs(diff), t.previous_sites)}).`;
 }
 
+/** "It ranks #2 in ecommerce, behind WooCommerce." from the main category's ranking. */
+function standingSentence(plan: PagePlan, t: SeoTechnology, main: SeoCategory | undefined): string {
+  if (!main || GENERIC_TECHS.has(t.slug)) return "";
+  const ranked = plan.ranked(main);
+  const i = ranked.findIndex((x) => x.slug === t.slug);
+  if (i < 0 || ranked.length < 3) return "";
+  const lower = esc(lowerName(main.name));
+  if (i === 0) return ` It's the most used ${lower} technology. ${esc(ranked[1]!.name)} is next.`;
+  if (i > 9) return "";
+  return ` It's #${i + 1} in ${lower} by site count, behind ${esc(ranked[i - 1]!.name)}.`;
+}
+
+/** Country names as the Tech Report gives them, shortened for a table. */
+const COUNTRY_NAMES: Record<string, string> = {
+  "United States of America": "United States",
+  "United Kingdom of Great Britain and Northern Ireland": "United Kingdom",
+  "Russian Federation": "Russia",
+  "Korea, Republic of": "South Korea",
+  "Iran (Islamic Republic of)": "Iran",
+  "Viet Nam": "Vietnam",
+  "Türkiye": "Turkey",
+  "Taiwan, Province of China": "Taiwan",
+  "Bolivia (Plurinational State of)": "Bolivia",
+  "Venezuela (Bolivarian Republic of)": "Venezuela",
+  "Netherlands (Kingdom of the)": "Netherlands",
+  "Czechia": "Czech Republic",
+};
+const countryName = (c: string) => COUNTRY_NAMES[c] ?? c;
+/** Names that take "the" inside a sentence. */
+const WITH_THE = new Set(["United States", "United Kingdom", "Netherlands", "Philippines", "United Arab Emirates", "Czech Republic", "Dominican Republic", "Bahamas"]);
+const theCountry = (c: string) => (WITH_THE.has(countryName(c)) ? `the ${countryName(c)}` : countryName(c));
+const listAnd = (xs: string[]) => (xs.length <= 2 ? xs.join(" and ") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+/** "WooCommerce is on 1.3 times as many sites as Shopify." */
+function sizeCompare(a: SeoTechnology, b: SeoTechnology): string {
+  const [big, small] = a.sites >= b.sites ? [a, b] : [b, a];
+  const r = big.sites / Math.max(small.sites, 1);
+  return r < 1.1
+    ? `${esc(a.name)} and ${esc(b.name)} are on about the same number of sites.`
+    : `${esc(big.name)} is on ${r >= 10 ? Math.round(r) : r.toFixed(1)} times as many sites as ${esc(small.name)}.`;
+}
+
+const monthShort = (ym: string) =>
+  new Date(`${ym}-01T00:00:00Z`).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
+
+/**
+ * A two-line chart (mobile and desktop origins): the lines are an SVG stretched to the box, the
+ * labels are HTML, so text stays readable at any width. No script; draws in theme colours.
+ */
+export function trendChart(points: TrendPoint[], label: string): string {
+  const values = points.flatMap((p) => [p.mobile, p.desktop]);
+  const max = Math.max(...values);
+  const min = Math.min(...values);
+  const pad = (max - min) * 0.15 || max * 0.1 || 1;
+  const lo = Math.max(0, min - pad), hi = max + pad;
+  const x = (i: number) => (i * 100) / Math.max(points.length - 1, 1);
+  const y = (v: number) => 100 * (1 - (v - lo) / (hi - lo));
+  const line = (k: "mobile" | "desktop") => points.map((p, i) => `${x(i).toFixed(2)},${y(p[k]).toFixed(2)}`).join(" ");
+  const ticks = [lo + (hi - lo) * 0.1, (lo + hi) / 2, hi - (hi - lo) * 0.1];
+  const grid = ticks.map((v) => `<line x1="0" x2="100" y1="${y(v).toFixed(2)}" y2="${y(v).toFixed(2)}" vector-effect="non-scaling-stroke"/>`).join("");
+  const yLabels = ticks.map((v) => `<span style="top:${y(v).toFixed(2)}%">${compact(Math.round(v))}</span>`).join("");
+  const mid = Math.floor((points.length - 1) / 2);
+  const xLabels = [0, mid, points.length - 1].map((i) => `<span>${esc(monthShort(points[i]!.month))}</span>`).join("");
+  return `<figure class="seo-chart">
+          <div class="seo-chart-plot"><div class="seo-chart-y" aria-hidden="true">${yLabels}</div><svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="${esc(label)}"><g class="grid">${grid}</g><polyline class="desktop" points="${line("desktop")}" vector-effect="non-scaling-stroke"/><polyline class="mobile" points="${line("mobile")}" vector-effect="non-scaling-stroke"/></svg></div>
+          <div class="seo-chart-x" aria-hidden="true">${xLabels}</div>
+          <figcaption><span class="key key-mobile"></span>Mobile <span class="key key-desktop"></span>Desktop</figcaption>
+        </figure>`;
+}
+
 const previousMonthOf = (crawlDate: string) => {
   const d = new Date(`${crawlDate}T00:00:00Z`);
   d.setUTCMonth(d.getUTCMonth() - 1);
@@ -229,7 +317,7 @@ export function renderTechPage(plan: PagePlan, slug: string): RenderedPage | nul
   const path = techPath(slug);
   const indexable = plan.indexedTech.has(slug);
   const cats = plan.categoriesFor(t);
-  const main = cats[0];
+  const main = plan.mainCategory(t);
   const override = TECH_PAGE_OVERRIDES[slug];
   const heading = techHeading(slug, t.name);
   const change = changeSentence(t, previousMonthOf(data.crawl_date));
@@ -260,7 +348,10 @@ ${t.top_sites
   }
 
   // Technologies that turn up with it far more often than average.
-  const co = (t.co_used ?? []).filter((c) => plan.tech.has(c.slug));
+  const coAll = (t.co_used ?? []).filter((c) => plan.tech.has(c.slug) && !GENERIC_TECHS.has(c.slug));
+  // Companions that say something about the business beat the plumbing nearly every site runs.
+  const coUseful = coAll.filter((c) => !plan.tech.get(c.slug)!.categories.some((k) => INFRA_CATEGORIES.has(k)));
+  const co = coUseful.length >= 3 ? coUseful : coAll;
   if (co.length >= 3) {
     sections += block(
       "stack",
@@ -274,6 +365,31 @@ ${co
   .join("\n")}
         </ul>
         <p class="seo-note">Technologies more common on ${name} sites than across the crawl, estimated from 1 in ${n(data.co_usage_sample_every)} sites.</p>`,
+    );
+  }
+
+  // Two years of adoption from the Tech Report: the question "is it growing?" that a single month can't answer.
+  const trend = (t.trend ?? []).slice(-rules.trendMonths);
+  let trendFaq: { q: string; a: string } | null = null;
+  if (trend.length >= 6) {
+    const first = trend[0]!, last = trend[trend.length - 1]!;
+    const diff = last.mobile - first.mobile;
+    const change = first.mobile > 0 ? pctNum(Math.abs(diff), first.mobile) : 0;
+    const span = `${n(first.mobile)} in ${esc(monthShort(first.month))}, ${n(last.mobile)} in ${esc(monthShort(last.month))}`;
+    const head =
+      change < 2
+        ? `${name}'s count of sites with Chrome traffic has barely moved`
+        : `${name} is on ${pctText(change)} ${diff > 0 ? "more" : "fewer"} sites with Chrome traffic than ${trend.length >= 24 ? "two years ago" : `in ${esc(monthShort(first.month))}`}`;
+    const peak = trend.reduce((a, b) => (b.mobile > a.mobile ? b : a));
+    const peakNote = peak !== last && peak.mobile > last.mobile * 1.03 ? ` The high point was ${n(peak.mobile)} in ${esc(monthShort(peak.month))}.` : "";
+    const sentence = `${head}: ${span}.${peakNote}`;
+    trendFaq = { q: `Is ${t.name} growing?`, a: sentence };
+    sections += block(
+      "trend",
+      `${name} adoption since ${esc(monthShort(first.month))}`,
+      `        <p class="seo-lead">${sentence}</p>
+        ${trendChart(trend, `${t.name} origins by month, ${monthShort(first.month)} to ${monthShort(last.month)}`)}
+        <p class="seo-note">Source: HTTP Archive's Tech Report, mobile and desktop origins by month. It only counts sites with Chrome UX Report data, a smaller group than the total above, so the line shows direction rather than the full count.</p>`,
     );
   }
 
@@ -306,19 +422,67 @@ ${rankRows
         <p class="seo-note">Share of each Chrome UX Report bucket that runs ${name}, with the number of sites.</p>`,
   );
 
-  // The rest of its category.
-  if (main) {
-    const peers = main.technologies.filter((s) => s !== slug).slice(0, 8);
-    if (peers.length > 0) {
-      sections += block(
-        "alternatives",
-        `Other ${esc(lowerName(main.name))}`,
-        `        <ul class="seo-grid seo-chips">
-${peers.map((s) => `          <li>${techCard(plan, plan.tech.get(s)!, `${compact(plan.tech.get(s)!.sites)} sites`)}</li>`).join("\n")}
-        </ul>`,
-        `<a class="btn btn-small btn-secondary" href="${categoryPath(main.slug)}">All ${n(main.technologies.length)}</a>`,
-      );
-    }
+  // Where its sites' visitors are: the closest thing to "by country" the public data gives.
+  const geo: GeoBreakdown | null | undefined = t.geo;
+  let geoFaq: { q: string; a: string } | null = null;
+  if (geo && geo.all.origins > 0 && geo.countries.length >= 3) {
+    const rows = geo.countries.slice(0, rules.maxCountries);
+    const top3 = rows.slice(0, 3).map((c) => esc(theCountry(c.country)));
+    geoFaq = {
+      q: `Which countries use ${t.name} the most?`,
+      a: `Going by where visitors come from, ${top3[0]} is first with ${n(rows[0]!.origins)} ${name} sites. ${top3[1]![0]!.toUpperCase() + top3[1]!.slice(1)} and ${top3[2]} come next.`,
+    };
+    sections += block(
+      "countries",
+      `Where ${name} sites get their visitors`,
+      `        <div class="seo-bars seo-geo">
+          <div class="seo-bar-row seo-bar-head label"><span>Country</span><span></span><span class="num">Sites</span><span class="num">Pass CWV</span></div>
+${rows
+  .map((c) => {
+    const p = pctNum(c.origins, geo.all.origins);
+    return `          <div class="seo-bar-row"><span class="seo-country">${esc(countryName(c.country))}</span>${bar((p / pctNum(rows[0]!.origins, geo.all.origins)) * 100)}<span class="num">${n(c.origins)}</span><span class="num muted">${c.origins > 0 ? pct(c.good, c.origins) : ""}</span></div>`;
+  })
+  .join("\n")}
+        </div>
+        <p class="seo-note">Based on the ${n(geo.all.origins)} ${name} sites with Chrome UX Report data. A site shows up in every country its visitors come from, so rows overlap. Pass CWV is the share passing all three Core Web Vitals on mobile for visitors in that country. HTTP Archive Tech Report, ${esc(month)}.</p>`,
+    );
+  }
+
+  // How it stacks up against the rest of its category, side by side.
+  const ranked = main ? plan.ranked(main) : [];
+  let rivalFaq: { q: string; a: string } | null = null;
+  if (main && ranked.length >= 3) {
+    const others = ranked.filter((x) => x.slug !== slug).slice(0, rules.maxCompare);
+    const rows = [t, ...others].sort((a, b) => b.sites - a.sites);
+    const top100k = (x: SeoTechnology) => within(x.by_rank, 100_000);
+    const cwvText = (x: SeoTechnology) => (x.cwv.tested >= rules.cwvMinTested ? pct(x.cwv.good, x.cwv.tested) : "n/a");
+    const lead = others[0]!;
+    rivalFaq = {
+      q: `What are the main alternatives to ${t.name}?`,
+      a: `The biggest other ${esc(lowerName(main.name))} ${others.length > 1 ? "technologies are" : "technology is"} ${listAnd(others.slice(0, 3).map((x, i) => `${esc(x.name)} (${n(x.sites)}${i === 0 ? " sites" : ""})`))}. ${sizeCompare(lead, t)}`,
+    };
+    sections += block(
+      "compare",
+      `${name} vs other ${esc(lowerName(main.name))}`,
+      `        <div class="seo-table-wrap">
+          <table class="seo-table">
+            <thead><tr><th scope="col">Technology</th><th scope="col" class="num">Sites</th><th scope="col" class="num">Top 100k sites</th><th scope="col" class="num">Pass CWV</th></tr></thead>
+            <tbody>
+${rows
+  .map((x) => {
+    const self = x.slug === slug;
+    const label = self
+      ? `<span class="seo-table-name">${techIcon(x, "s")}<span>${esc(x.name)}</span></span>`
+      : `<a class="seo-table-name" href="${techPath(x.slug)}">${techIcon(x, "s")}<span>${esc(x.name)}</span></a>`;
+    return `              <tr${self ? ' class="is-self"' : ""}><th scope="row">${label}</th><td class="num">${n(x.sites)}</td><td class="num">${n(top100k(x))}</td><td class="num">${cwvText(x)}</td></tr>`;
+  })
+  .join("\n")}
+            </tbody>
+          </table>
+        </div>
+        <p class="seo-note">Top 100k sites: how many rank in the Chrome UX Report's top 100,000. Pass CWV: the share of sites with field data passing all three Core Web Vitals on mobile.</p>`,
+      `<a class="btn btn-small btn-secondary" href="${categoryPath(main.slug)}">All ${n(ranked.length)}</a>`,
+    );
   }
 
   sections += `
@@ -362,6 +526,9 @@ ${peers.map((s) => `          <li>${techCard(plan, plan.tech.get(s)!, `${compact
     ...(biggest.length > 0
       ? [{ q: `What are the biggest websites using ${t.name}?`, a: `By Chrome UX Report popularity, the highest-ranked sites running ${name} include ${biggest.join(", ")}.` }]
       : []),
+    ...(trendFaq ? [trendFaq] : []),
+    ...(geoFaq ? [geoFaq] : []),
+    ...(rivalFaq ? [rivalFaq] : []),
     {
       q: "How is this counted?",
       a: `HTTP Archive loads the home page of every site in the Chrome UX Report, on mobile and desktop, and detects technologies with its open-source Wappalyzer rules. A site counts if ${name} was found on either. Tools that only load on checkout, login or app pages can be missed.`,
@@ -373,7 +540,7 @@ ${peers.map((s) => `          <li>${techCard(plan, plan.tech.get(s)!, `${compact
           <p class="label">${esc(cats.map((c) => c.name).join(" / ") || "Technology")}</p>
           <h1>${esc(heading)}</h1>
         </div></div>
-        <p class="lede">${n(t.sites)} of the ${n(total)} websites in HTTP Archive's ${esc(month)} crawl run ${name}.${change}</p>${
+        <p class="lede">${n(t.sites)} of the ${n(total)} websites in HTTP Archive's ${esc(month)} crawl run ${name}.${change}${standingSentence(plan, t, main)}</p>${
           t.note ? `\n        <p class="seo-flag">${esc(t.note)}</p>` : ""
         }${stats([
           { label: "Sites", value: n(t.sites) },
@@ -405,7 +572,13 @@ ${peers.map((s) => `          <li>${techCard(plan, plan.tech.get(s)!, `${compact
           description: `Number of websites running ${t.name} in HTTP Archive's ${month} crawl of ${n(total)} sites, split by Chrome UX Report popularity bucket, with the highest-ranked sites${co.length >= 3 ? ", technologies used alongside it" : ""} and top-level domains.`,
           month: data.crawl_date.slice(0, 7),
           dateModified: data.built_at.slice(0, 10),
-          measured: ["Websites", "Share of crawled websites", "Websites by popularity bucket"],
+          measured: [
+            "Websites",
+            "Share of crawled websites",
+            "Websites by popularity bucket",
+            ...(trend.length >= 6 ? ["Origins by month"] : []),
+            ...(geo && geo.countries.length >= 3 ? ["Origins by visitor country"] : []),
+          ],
         }),
         qa.ld,
       ],

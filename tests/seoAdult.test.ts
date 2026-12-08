@@ -82,13 +82,22 @@ describe("adult sites on the programmatic pages", () => {
 
 describe("gambling domains", () => {
   it("catches togel spam and gambling TLDs", () => {
-    for (const d of ["2alexistogel.com", "alexistogel-center.com", "fon.bet", "www.fon.bet", "m.slotgacor88.co.uk", "judionline.net", "sbobet88.com", "royal.casino", "pokerstars.poker", "bestcasino.de", "winboxmy.ai", "bettomax.com"]) {
+    for (const d of ["2alexistogel.com", "alexistogel-center.com", "fon.bet", "www.fon.bet", "m.slotgacor88.co.uk", "judionline.net", "sbobet88.com", "royal.casino", "pokerstars.poker", "bestcasino.de",
+      // Seen in the Nov 2026 top-site lists after the first filter: sportsbooks, togel/toto spam, lotteries.
+      "bet365.com", "betway.co.za", "betpawa.co.tz", "casinoplus.com.ph", "elephantbet.co.mz", "superbet.pl", "1x-betpk.mobi",
+      "id-1xbet-mobile.com", "kingsofbets.com", "166bet.com", "melbetegypt.com", "olxtoto333.com", "mawartotobersih.com",
+      "maxwinexch99.com", "apuestatotal.com", "centraldasapostas.net", "ohiolottery.com", "mybarbadoslottery.com",
+      "pba.bplay.bet.ar", "unibet.co.uk", "politicalbetting.com", "youwager.lv", "jackpotcity.co.za", "meccabingo.com",
+      "winboxmy.ai", "bettomax.com"]) {
       expect(isGamblingDomain(d), d).toBe(true);
     }
   });
 
   it("leaves words that only contain a term alone", () => {
-    for (const d of ["kungligaslotten.se", "slotted-shelving.com", "slothsanctuary.com", "sloten.nl", "slotcar-union.com", "timeslots.io", "judithleiber.com", "judicial-review.org", "prejudice.net", "betterhelp.com", "alphabet.com", "slot.example.com"]) {
+    for (const d of ["kungligaslotten.se", "slotted-shelving.com", "slothsanctuary.com", "sloten.nl", "slotcar-union.com", "timeslots.io", "judithleiber.com", "judicial-review.org", "prejudice.net", "betterhelp.com", "alphabet.com", "slot.example.com",
+      "diabetes.org", "betty.com", "bettinardi.com", "betseyjohnson.com", "bett1.de", "bettwaren-shop.de", "between-us-girls.ru",
+      "creations.bethesda.net", "ph.betadine.global", "tubetranscript.com", "bibelselskabet.dk", "arbetsformedlingen.se",
+      "pentapostagma.gr", "mototorque.in", "autotoolworld.com", "toto.com", "bola.com", "unsloth.ai", "symbolab.com"]) {
       expect(isGamblingDomain(d), d).toBe(false);
     }
   });
@@ -102,6 +111,8 @@ describe("gambling domains", () => {
     const domains = [
       "2alexistogel.com", "alexistogel-center.com", "fon.bet", "casino-x.co.uk", "casino.bbc.co.uk", "kungligaslotten.se",
       "slothsanctuary.com", "judithleiber.com", "prejudice.net", "judionline.net", "Royal.Casino", "timeslots.io",
+      "bet365.com", "betpawa.co.tz", "casinoplus.com.ph", "1x-betpk.mobi", "kingsofbets.com", "olxtoto333.com", "pba.bplay.bet.ar",
+      "diabetes.org", "betterhelp.com", "bett1.de", "toto.com", "bibelselskabet.dk", "shop.co.uk",
     ];
     const snap = await Snapshot.open(
       await buildFixtureSnapshot({
@@ -116,7 +127,7 @@ describe("gambling domains", () => {
       await snap.query(excludedSitesSql());
       const rows = await snap.query<{ domain: string }>("SELECT domain FROM sites JOIN excluded_sites USING (site_id) ORDER BY domain");
       expect(rows.map((r) => r.domain)).toEqual(domains.filter(isGamblingDomain).sort());
-      expect(rows).toHaveLength(6);
+      expect(rows).toHaveLength(13);
     } finally {
       snap.close();
     }

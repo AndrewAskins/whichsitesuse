@@ -1,4 +1,5 @@
 import { isGamblingDomain } from "./adult.js";
+import { hasCategoryNoun } from "./categoryNouns.js";
 import type { SeoDataset } from "./dataset.js";
 
 /** What the published pages must never show. Every count has to be 0 before a dataset is published. */
@@ -12,6 +13,8 @@ export interface SeoDatasetCheck {
   gambling_top_sites: number;
   /** Co-usage shares above 100%. */
   co_usage_over_100: number;
+  /** Categories with no words in categoryNouns.ts: their pages say "{name} technology". Logged, not blocking. */
+  unnamed_categories: string[];
   examples: string[];
 }
 
@@ -25,6 +28,7 @@ export function checkSeoDataset(data: SeoDataset, adultDomains: readonly string[
     adult_top_sites: 0,
     gambling_top_sites: 0,
     co_usage_over_100: 0,
+    unnamed_categories: data.categories.map((c) => c.name).filter((name) => !hasCategoryNoun(name)),
     examples: [],
   };
   const note = (s: string) => void (check.examples.length < 10 && check.examples.push(s));

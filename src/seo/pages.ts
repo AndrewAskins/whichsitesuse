@@ -1,5 +1,6 @@
 import { TECH_ICON_BASE } from "./catalog.js";
 import { logoUrl } from "./logos.js";
+import { categoryNoun, lowerName } from "./categoryNouns.js";
 import { GENERIC_TECHS, INFRA_CATEGORIES, SEO_RULES, type SeoRules } from "./config.js";
 import type { GeoBreakdown, RankRow, SeoCategory, SeoDataset, SeoTechnology, TrendPoint } from "./dataset.js";
 import { absolute, esc, jsonLd, renderShell, type Crumb } from "./layout.js";
@@ -219,7 +220,7 @@ function standingSentence(plan: PagePlan, t: SeoTechnology, main: SeoCategory | 
   const i = ranked.findIndex((x) => x.slug === t.slug);
   if (i < 0 || ranked.length < 3) return "";
   const lower = esc(lowerName(main.name));
-  if (i === 0) return ` It's the most used ${lower} technology. ${esc(ranked[1]!.name)} is next.`;
+  if (i === 0) return ` It's the most used ${esc(categoryNoun(main.name))}. ${esc(ranked[1]!.name)} is next.`;
   if (i > 9) return "";
   return ` It's #${i + 1} in ${lower} by site count, behind ${esc(ranked[i - 1]!.name)}.`;
 }
@@ -407,7 +408,7 @@ GET ${API}/v1/sites?${esc(filter)}&amp;max_rank=100000</code></pre>
         </div>`;
 
 /** A category name inside a sentence: "Ecommerce" becomes "ecommerce", while "CMS", "PaaS" and "A/B" keep their capitals. */
-export const lowerName = (name: string) => name.replace(/[A-Za-z][\w/-]*/g, (w) => (/^[A-Z0-9/-]{2,}$/.test(w) || /[A-Z].*[A-Z]/.test(w) ? w : w.toLowerCase()));
+export { lowerName };
 
 // ---------- technology page ----------
 
@@ -592,11 +593,11 @@ ${rows
     const lead = others[0]!;
     rivalFaq = {
       q: `What are the main alternatives to ${t.name}?`,
-      a: `The biggest other ${esc(lowerName(main.name))} ${others.length > 1 ? "technologies are" : "technology is"} ${listAnd(others.slice(0, 3).map((x, i) => `${esc(x.name)} (${n(x.sites)}${i === 0 ? " sites" : ""})`))}. ${sizeCompare(lead, t)}`,
+      a: `The biggest other ${esc(categoryNoun(main.name, others.length))} ${others.length > 1 ? "are" : "is"} ${listAnd(others.slice(0, 3).map((x, i) => `${esc(x.name)} (${n(x.sites)}${i === 0 ? " sites" : ""})`))}. ${sizeCompare(lead, t)}`,
     };
     sections += block(
       "compare",
-      `${name} vs other ${esc(lowerName(main.name))}`,
+      `${name} vs other ${esc(categoryNoun(main.name, 2))}`,
       `        <div class="seo-table-wrap">
           <table class="seo-table">
             <thead><tr><th scope="col">Technology</th><th scope="col" class="num">Sites</th><th scope="col" class="num">Top 100k sites</th><th scope="col" class="num">Pass CWV</th></tr></thead>
@@ -753,7 +754,8 @@ export function renderCategoryPage(plan: PagePlan, slug: string): RenderedPage |
   const leader = techs[0]!;
   const path = categoryPath(slug);
   const indexable = plan.indexedCategory.has(slug);
-  const lower = esc(lowerName(c.name));
+  const many = esc(categoryNoun(c.name, 2));
+  const one = esc(categoryNoun(c.name));
   const base = c.sites_estimate > 0 ? c.sites_estimate : leader.sites;
 
   const rows = techs
@@ -766,21 +768,21 @@ export function renderCategoryPage(plan: PagePlan, slug: string): RenderedPage |
   const sections =
     block(
       "ranking",
-      `${n(techs.length)} ${lower} technologies, by sites`,
+      `${n(techs.length)} ${techs.length === 1 ? one : many}, by sites`,
       `        <div class="seo-rank-head label"><span>#</span><span></span><span>Technology</span><span></span><span class="num">Sites</span><span class="num">Of category</span><span class="num">Top 10k</span></div>
         <ol class="seo-rank">
 ${rows}
         </ol>
-        <p class="seo-note">"Of category" is the share of sites running any ${lower} technology. A site can run several, so the shares add up to more than 100%.</p>`,
+        <p class="seo-note">"Of category" is the share of sites running any ${one}. A site can run several, so the shares add up to more than 100%.</p>`,
     ) +
     `
     <section class="seo-block" id="list">
-      <div class="wrap">${listCta(c.sites_estimate, `category=${encodeURIComponent(c.name)}`, `${lowerName(c.name)} sites`)}
+      <div class="wrap">${listCta(c.sites_estimate, `category=${encodeURIComponent(c.name)}`, `sites using ${categoryNoun(c.name, 2)}`)}
       </div>
     </section>`;
 
   const second = techs[1];
-  const hero = `        <h1>Most popular ${lower} technologies</h1>
+  const hero = `        <h1>Most popular ${many}</h1>
         <p class="lede">About ${n(c.sites_estimate)} websites in HTTP Archive's ${esc(month)} crawl run at least one. ${esc(leader.name)} leads with ${n(leader.sites)}${second ? `, then ${esc(second.name)} with ${n(second.sites)}` : ""}.</p>${stats([
           { label: "Sites in category", value: `~${n(c.sites_estimate)}` },
           { label: "Share of crawl", value: pct(c.sites_estimate, total) },
@@ -793,18 +795,18 @@ ${rows}
     html: renderShell({
       path,
       title: `${c.name} market share, ${month}: ${techs.length} technologies ranked | WhichSitesUse`,
-      description: `The most popular ${lowerName(c.name)} technologies by number of websites in HTTP Archive's ${month} crawl. ${leader.name} leads with ${n(leader.sites)} sites.`,
+      description: `The most popular ${categoryNoun(c.name, 2)} by number of websites in HTTP Archive's ${month} crawl. ${leader.name} leads with ${n(leader.sites)} sites.`,
       indexable,
       crumbs: [{ name: "Home", path: "/" }, { name: "Companies using", path: HUB_PATH }, { name: "Categories", path: "/categories/" }, { name: c.name }],
       ogImage: ogImage(path),
       dateModified: data.built_at.slice(0, 10),
       pageType: "CollectionPage",
       structuredData: [
-        itemList(`Most popular ${lowerName(c.name)} technologies`, techs.map((t) => ({ name: t.name, path: techPath(t.slug) }))),
+        itemList(`Most popular ${categoryNoun(c.name, 2)}`, techs.map((t) => ({ name: t.name, path: techPath(t.slug) }))),
         dataset({
           path,
           name: `${c.name} market share, ${month}`,
-          description: `Number of websites running each ${lowerName(c.name)} technology in HTTP Archive's ${month} crawl of ${n(total)} sites, with each one's share of the category and of the top 10k sites.`,
+          description: `Number of websites running each ${categoryNoun(c.name)} in HTTP Archive's ${month} crawl of ${n(total)} sites, with each one's share of the category and of the top 10k sites.`,
           month: data.crawl_date.slice(0, 7),
           dateModified: data.built_at.slice(0, 10),
           measured: ["Websites", "Share of category", "Share of top 10k sites"],

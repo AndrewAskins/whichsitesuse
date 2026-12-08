@@ -1,6 +1,7 @@
 import { Router, type Response } from "express";
 import { log } from "../log.js";
 import { TECH_ICON_BASE } from "../seo/catalog.js";
+import { categoryNoun } from "../seo/categoryNouns.js";
 import type { SeoTechnology } from "../seo/dataset.js";
 import { monthLabel, techHeading, type PagePlan } from "../seo/pages.js";
 import { ogPng, type OgCard } from "./card.js";
@@ -92,7 +93,7 @@ export function ogRouter(getPlan: () => PagePlan | null, fetchImpl: typeof fetch
       const leader = plan.tech.get(c.technologies[0]!);
       return {
         eyebrow: "Category",
-        title: `Most popular ${c.name.toLowerCase()} technologies`,
+        title: `Most popular ${categoryNoun(c.name, 2)}`,
         stat: `~${fmt.format(c.sites_estimate)}`,
         statLabel: `websites run one${leader ? `. ${leader.name} leads.` : ""}`,
         footnote: footnote(plan),

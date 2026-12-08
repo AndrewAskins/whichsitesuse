@@ -11,10 +11,14 @@ import { PagePlan } from "./pages.js";
  */
 export const TECH_REPORT_BASE = "https://cdn.httparchive.org/v1";
 
-/** Technologies per request, requests in flight, and each request's timeout. */
+/**
+ * Technologies per adoption request, requests in flight, and each request's timeout. The country
+ * breakdown goes one technology per request: the API takes about 4 seconds per technology on a
+ * cold cache (Dec 2026), so a batch of 10 ran past 30 seconds and every batch timed out.
+ */
 export const TECH_REPORT_BATCH = 10;
-export const TECH_REPORT_CONCURRENCY = 3;
-export const TECH_REPORT_TIMEOUT_MS = 20_000;
+export const TECH_REPORT_CONCURRENCY = 6;
+export const TECH_REPORT_TIMEOUT_MS = 60_000;
 /** A trend with fewer months than this isn't worth drawing. */
 export const TREND_MIN_POINTS = 6;
 
@@ -158,21 +162,17 @@ export async function fetchTechReport(
   const trend = new Map<string, TrendPoint[]>();
   const geo = new Map<string, GeoBreakdown>();
   let failedRequests = 0;
-  const tasks = batches.flatMap((batch) => {
-    const tech = technologyParam(batch);
-    return [
-      async () => {
-        const rows = await getJson(`${TECH_REPORT_BASE}/adoption?technology=${tech}&geo=ALL&rank=ALL&start=${start}&end=${end}`, fetchImpl, timeoutMs);
-        if (rows === null) return void failedRequests++;
-        for (const [name, points] of parseAdoption(rows, batch, crawlDate)) trend.set(name, points);
-      },
-      async () => {
-        const rows = await getJson(`${TECH_REPORT_BASE}/geo-breakdown?technology=${tech}&rank=ALL&end=${end}`, fetchImpl, timeoutMs);
-        if (rows === null) return void failedRequests++;
-        for (const [name, breakdown] of parseGeo(rows, batch, rules.maxCountries)) geo.set(name, breakdown);
-      },
-    ];
+  const adoptionTasks = batches.map((batch) => async () => {
+    const rows = await getJson(`${TECH_REPORT_BASE}/adoption?technology=${technologyParam(batch)}&geo=ALL&rank=ALL&start=${start}&end=${end}`, fetchImpl, timeoutMs);
+    if (rows === null) return void failedRequests++;
+    for (const [name, points] of parseAdoption(rows, batch, crawlDate)) trend.set(name, points);
   });
+  const geoTasks = usable.map((name) => async () => {
+    const rows = await getJson(`${TECH_REPORT_BASE}/geo-breakdown?technology=${technologyParam([name])}&rank=ALL&start=${end}&end=${end}`, fetchImpl, timeoutMs);
+    if (rows === null) return void failedRequests++;
+    for (const [n, breakdown] of parseGeo(rows, [name], rules.maxCountries)) geo.set(n, breakdown);
+  });
+  const tasks = [...adoptionTasks, ...geoTasks];
   await pool(tasks, TECH_REPORT_CONCURRENCY);
   return { trend, geo, failedRequests };
 }

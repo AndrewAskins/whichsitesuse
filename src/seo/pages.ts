@@ -430,6 +430,10 @@ export function renderTechPage(plan: PagePlan, slug: string): RenderedPage | nul
   const override = TECH_PAGE_OVERRIDES[slug];
   const heading = techHeading(slug, t.name);
   const examples = override?.examples;
+  // Examples to name first: the featured sites the dataset confirmed (or, in a dataset built before
+  // featured existed, the override's list as checked by hand), else the most visited sites.
+  const featured = examples ? (t.featured ?? examples.featured) : [];
+  const exampleDomains = featured.length >= 3 ? featured : t.top_sites.map((s) => s.domain);
   const change = changeSentence(t, previousMonthOf(data.crawl_date));
 
   const top10k = within(t.by_rank, 10_000);
@@ -663,7 +667,7 @@ ${others.map((x, i) => `          ${alternativeLine(t, x, i === 0)}`).join("\n")
           examples
             ? {
                 q: `What are some examples of ${t.name} ${examples.noun}?`,
-                a: `Some of the most visited live ${examples.noun} running ${name} in HTTP Archive's ${esc(month)} crawl are ${listAnd(biggest)}. The full list has ${n(t.sites)}, ordered by Chrome UX Report popularity.`,
+                a: `${featured.length >= 3 ? `Well-known live ${examples.noun} running ${name} in HTTP Archive's ${esc(month)} crawl include ${listAnd(featured.map((d) => esc(d)))}. The most visited include ${listAnd(biggest)}.` : `Some of the most visited live ${examples.noun} running ${name} in HTTP Archive's ${esc(month)} crawl are ${listAnd(biggest)}.`} The full list has ${n(t.sites)}, ordered by Chrome UX Report popularity.`,
               }
             : { q: `What are the biggest websites using ${t.name}?`, a: `By Chrome UX Report popularity, the highest-ranked sites running ${name} include ${biggest.join(", ")}.` },
         ]
@@ -701,8 +705,8 @@ ${others.map((x, i) => `          ${alternativeLine(t, x, i === 0)}`).join("\n")
           <h1>${esc(heading)}</h1>
         </div></div>
         <p class="lede">${
-          examples && t.top_sites.length >= 3
-            ? `${esc(heading)} from HTTP Archive's ${esc(month)} crawl include ${listAnd(t.top_sites.slice(0, 4).map((s) => esc(s.domain)))}, out of ${n(t.sites)} live ${esc(examples.noun)} running ${name}.`
+          examples && exampleDomains.length >= 3
+            ? `${esc(heading)} from HTTP Archive's ${esc(month)} crawl include ${listAnd(exampleDomains.slice(0, 4).map((d) => esc(d)))}, out of ${n(t.sites)} live ${esc(examples.noun)} running ${name}.`
             : `${n(t.sites)} of the ${n(total)} websites in HTTP Archive's ${esc(month)} crawl run ${name}.`
         }${change}</p>${
           examples ? `\n        <p class="seo-intro">${esc(examples.intro)}</p>` : ""
@@ -729,7 +733,7 @@ ${others.map((x, i) => `          ${alternativeLine(t, x, i === 0)}`).join("\n")
         : `${titleStart}: ${n(t.sites)} websites (${month}) | WhichSitesUse`,
       description: examples
         ? `${heading} from HTTP Archive's ${month} crawl: ${n(t.sites)} live ${examples.noun}, most visited first${
-            t.top_sites.length >= 3 ? `, like ${listAnd(t.top_sites.slice(0, 3).map((s) => s.domain))}` : ""
+            exampleDomains.length >= 3 ? `, like ${listAnd(exampleDomains.slice(0, 3))}` : ""
           }. Real sites, not templates.`
         : `${n(t.sites)} websites ran ${t.name} in HTTP Archive's ${month} crawl. See the top sites using it${co.length >= 3 ? ", what they run alongside it" : ""} and pull the full list.`,
       indexable,

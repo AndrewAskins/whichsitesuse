@@ -3,6 +3,7 @@ import type { Snapshot } from "../data/snapshot.js";
 import { CWV_GOOD } from "../data/schema.js";
 import { adultListSql, excludedSitesSql, sqlList } from "./adult.js";
 import type { CatalogEntry } from "./catalog.js";
+import { TECH_PAGE_OVERRIDES } from "./overrides.js";
 import { GENERIC_TECHS, INFRA_CATEGORIES, SEO_RULES, type SeoRules } from "./config.js";
 
 /**
@@ -40,6 +41,8 @@ export interface SeoTechnology {
   by_rank: RankRow[];
   /** Highest-ranked sites running it, best bucket first (stable hash order inside a bucket). */
   top_sites: { domain: string; rank_bucket: number }[];
+  /** The override's featured example sites that run it in this crawl, in the override's order (src/seo/overrides.ts). */
+  featured?: string[];
   /** Estimated from a hash sample of sites; null when the sample is too small. */
   co_used: { slug: string; share: number; base_share: number }[] | null;
   cwv: CwvCount;
@@ -108,7 +111,7 @@ const cwvTested = (p: string) =>
 const cwvGood = (p: string) =>
   `${p}lcp_p75_mobile <= ${CWV_GOOD.lcp} AND ${p}inp_p75_mobile <= ${CWV_GOOD.inp} AND ${p}cls_p75_mobile <= ${CWV_GOOD.cls}`;
 
-type TechRow = Omit<SeoTechnology, "previous_sites" | "by_rank" | "top_sites" | "co_used" | "cwv" | "versions" | "tlds"> & {
+type TechRow = Omit<SeoTechnology, "previous_sites" | "by_rank" | "top_sites" | "featured" | "co_used" | "cwv" | "versions" | "tlds"> & {
   tech_id: number;
 };
 
@@ -162,6 +165,17 @@ export async function buildSeoDataset(
         -- The vendor's own site (squarespace.com, login.squarespace.com on the Squarespace page) isn't an example of a customer.
         AND ${registrableNameSql("lower(s.domain)")} <> replace(t.slug, '-', ''))
     QUALIFY row_number() OVER (PARTITION BY tech_id ORDER BY rank_bucket, hash(domain), domain) <= ${R.topSites}`);
+
+  // Featured examples: keep only the listed domains the crawl detects the technology on, and never an excluded site.
+  const featuredWanted = Object.entries(TECH_PAGE_OVERRIDES).flatMap(([slug, o]) => (o.examples?.featured ?? []).map((domain) => ({ slug, domain })));
+  const featuredRows = featuredWanted.length
+    ? await q<{ slug: string; domain: string }>(`
+      SELECT DISTINCT t.slug, s.domain
+      FROM site_tech st JOIN seo_tech t USING (tech_id) JOIN sites s USING (site_id)
+      WHERE t.slug || ' ' || s.domain IN (${sqlList(featuredWanted.map((f) => `${f.slug} ${f.domain}`))})
+        AND st.site_id NOT IN (SELECT site_id FROM excluded_sites)`)
+    : [];
+  const featuredFound = new Set(featuredRows.map((r) => `${r.slug} ${r.domain}`));
 
   const tlds = await q<{ tech_id: number; tld: string; sites: number }>(`
     SELECT tech_id, tld, sites FROM (
@@ -249,6 +263,9 @@ export async function buildSeoDataset(
       top_sites: (topMap.get(t.tech_id) ?? [])
         .map((r) => ({ domain: r.domain, rank_bucket: r.rank_bucket }))
         .sort((a, b) => a.rank_bucket - b.rank_bucket || a.domain.localeCompare(b.domain)),
+      ...(TECH_PAGE_OVERRIDES[t.slug]?.examples
+        ? { featured: TECH_PAGE_OVERRIDES[t.slug]!.examples!.featured.filter((d) => featuredFound.has(`${t.slug} ${d}`)) }
+        : {}),
       co_used: sampledIds.has(t.tech_id)
         ? (pairMap.get(t.tech_id) ?? [])
             .filter((p) => byId.has(p.b))

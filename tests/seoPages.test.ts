@@ -116,6 +116,20 @@ describe("technology page", () => {
     expect(html).toContain('<meta name="description" content="Shopify store examples from HTTP Archive&#39;s October 2026 crawl: 5 live stores, most visited first, like store-d.co.uk, shop-a.com and shop-h.com. Real sites, not templates.">');
   });
 
+  it("leads with the featured sites the dataset confirmed, and falls back to the most visited", () => {
+    const t = plan.tech.get("shopify")!;
+    expect(t.featured).toEqual([]); // none of the featured stores are in the fixture
+    t.featured = ["shop-h.com", "store-e.com", "shop-a.com"];
+    try {
+      const html = renderTechPage(plan, "shopify")!.html;
+      expect(html).toContain("Shopify store examples from HTTP Archive's October 2026 crawl include shop-h.com, store-e.com and shop-a.com, out of 5 live stores");
+      expect(html).toContain("like shop-h.com, store-e.com and shop-a.com. Real sites, not templates.");
+      expect(html).toContain("Well-known live stores running Shopify in HTTP Archive's October 2026 crawl include shop-h.com, store-e.com and shop-a.com.");
+    } finally {
+      t.featured = [];
+    }
+  });
+
   it("keeps the plain framing for pages without examples", () => {
     const html = renderTechPage(plan, "klaviyo")!.html;
     expect(html).not.toContain('class="seo-intro"');

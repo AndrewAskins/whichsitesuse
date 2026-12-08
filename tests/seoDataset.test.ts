@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Snapshot } from "../src/data/snapshot.js";
 import { buildSeoDataset, slugify, type SeoDataset } from "../src/seo/dataset.js";
-import { buildFixtureSnapshot, QUERY_FIXTURE_ROWS } from "./helpers/fixtureSnapshot.js";
+import { buildFixtureSnapshot, detection, QUERY_FIXTURE_ROWS } from "./helpers/fixtureSnapshot.js";
 
 let snapshot: Snapshot;
 let data: SeoDataset;
@@ -75,5 +75,45 @@ describe("buildSeoDataset", () => {
   it("slugifies category names", () => {
     expect(slugify("Email marketing")).toBe("email-marketing");
     expect(slugify("Tag managers & analytics")).toBe("tag-managers-and-analytics");
+  });
+});
+
+describe("co-usage companions", () => {
+  // Shopify runs on sites 1, 3, 4, 5 and 8. Cloudflare (a CDN) is on all five and Cart Functionality
+  // (a generic detection) on three, so before the filter they'd take the top places ahead of Klaviyo (two).
+  // Mystery has no categories at all and still counts as useful.
+  let snap: Snapshot;
+  beforeAll(async () => {
+    snap = await Snapshot.open(
+      await buildFixtureSnapshot({
+        technologies: [
+          ...QUERY_FIXTURE_ROWS.technologies,
+          { tech_id: 7, name: "Cloudflare", slug: "cloudflare", categories: ["CDN"], vendor_domain: null, aliases: [], note: null, site_count: 5 },
+          { tech_id: 8, name: "Cart Functionality", slug: "cart-functionality", categories: ["Ecommerce"], vendor_domain: null, aliases: [], note: null, site_count: 3 },
+          { tech_id: 9, name: "Mystery", slug: "mystery", categories: null, vendor_domain: null, aliases: [], note: null, site_count: 3 },
+        ],
+        sites: QUERY_FIXTURE_ROWS.sites,
+        site_tech: [
+          ...QUERY_FIXTURE_ROWS.site_tech,
+          ...[1, 3, 4, 5, 8].map((s) => detection(s, 7)),
+          ...[1, 3, 4].map((s) => detection(s, 8)),
+          ...[1, 3, 4].map((s) => detection(s, 9)),
+        ],
+      }),
+      { serveHttpArchive: true },
+    );
+  });
+  afterAll(() => snap.close());
+
+  it("leaves plumbing and generic detections out before taking the top companions", async () => {
+    const d = await buildSeoDataset(snap, { rules: { ...rules, coUsageMax: 2 } });
+    const shopify = d.technologies.find((t) => t.slug === "shopify")!;
+    expect(shopify.co_used!.map((c) => c.slug)).toEqual(["mystery", "klaviyo"]);
+    const all = await buildSeoDataset(snap, { rules });
+    const slugs = all.technologies.find((t) => t.slug === "shopify")!.co_used!.map((c) => c.slug);
+    expect(slugs).not.toContain("cloudflare");
+    expect(slugs).not.toContain("cart-functionality");
+    // The filter is on the companion only: Cloudflare's own page still lists Shopify.
+    expect(all.technologies.find((t) => t.slug === "cloudflare")!.co_used!.map((c) => c.slug)).toContain("shopify");
   });
 });

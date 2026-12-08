@@ -5,6 +5,7 @@ import type { GeoBreakdown, RankRow, SeoCategory, SeoDataset, SeoTechnology, Tre
 import { absolute, esc, jsonLd, renderShell, type Crumb } from "./layout.js";
 import { dataset, faqPage, itemList } from "./schema.js";
 import { TECH_PAGE_OVERRIDES } from "./overrides.js";
+import { TECH_COPY } from "./techCopy.js";
 
 /**
  * Renders the programmatic pages from the monthly dataset. Each page leads with what
@@ -335,7 +336,7 @@ function shareWords(r: number): string {
 
 /** One line per alternative: what it is, then how its footprint compares. Only the first spells out the contrast. */
 function alternativeLine(t: SeoTechnology, other: SeoTechnology, first: boolean): string {
-  const tagline = TECH_PAGE_OVERRIDES[other.slug]?.tagline;
+  const tagline = TECH_COPY[other.slug]?.tagline;
   const r = other.sites / Math.max(t.sites, 1);
   const size =
     r >= 1.1
@@ -353,6 +354,39 @@ function alternativeLine(t: SeoTechnology, other: SeoTechnology, first: boolean)
         ? `, but fewer of them are big: ${n(theirs)} in the top 100k against ${esc(t.name)}'s ${n(mine)}`
         : `, with ${n(theirs)} in the top 100k`;
   return `<li><a href="${techPath(other.slug)}">${esc(other.name)}</a>${tagline ? ` is ${esc(tagline)}.` : "."} ${size}${big}.</li>`;
+}
+
+const tldrBox = (items: string[]) =>
+  items.length < 2
+    ? ""
+    : `
+        <div class="seo-tldr">
+          <p class="label">TL;DR</p>
+          <ul>
+${items.map((i) => `            <li>${i}</li>`).join("\n")}
+          </ul>
+        </div>`;
+
+/** Short names for the table of contents, keyed by section id. A section without one isn't listed. */
+const TOC_LABELS: Record<string, string> = {
+  sites: "Top sites",
+  about: "About",
+  stack: "Used with",
+  trend: "Adoption",
+  popularity: "By popularity",
+  countries: "Countries",
+  compare: "Alternatives",
+  list: "Get the list",
+  notes: "More data",
+  faq: "Questions",
+};
+
+/** "On this page" links, built from the sections that actually rendered, in their order. */
+function tocNav(sections: string): string {
+  const ids = [...sections.matchAll(/<section class="seo-block" id="([a-z-]+)">/g)].map((m) => m[1]!).filter((id) => TOC_LABELS[id]);
+  if (ids.length < 3) return "";
+  return `
+        <nav class="seo-toc" aria-label="On this page"><span class="label">On this page</span>${ids.map((id) => `<a href="#${id}">${TOC_LABELS[id]}</a>`).join("")}</nav>`;
 }
 
 const previousMonthOf = (crawlDate: string) => {
@@ -425,7 +459,7 @@ ${t.top_sites
   // A short read of what it is and what the numbers say, under the list people came for.
   const rivalForStory = main ? plan.ranked(main).find((x) => x.slug !== slug && x.cwv.tested >= rules.cwvMinTested) : undefined;
   const story = dataStory(plan, t, labels, rivalForStory);
-  const overview = (override?.overview ?? []).map((p) => `<p>${esc(p)}</p>`);
+  const overview = (TECH_COPY[slug]?.overview ?? []).map((p) => `<p>${esc(p)}</p>`);
   if (overview.length === 0 && t.description) overview.push(`<p>${esc(t.description)}</p>`);
   if (overview.length > 0 || story) {
     sections += block(
@@ -461,6 +495,7 @@ ${co
   // Two years of adoption from the Tech Report: the question "is it growing?" that a single month can't answer.
   const trend = (t.trend ?? []).slice(-rules.trendMonths);
   let trendFaq: { q: string; a: string } | null = null;
+  let trendTldr = "";
   if (trend.length >= 6) {
     const first = trend[0]!, last = trend[trend.length - 1]!;
     const diff = last.mobile - first.mobile;
@@ -474,6 +509,11 @@ ${co
     const peakNote = peak !== last && peak.mobile > last.mobile * 1.03 ? ` The high point was ${n(peak.mobile)} in ${esc(monthShort(peak.month))}.` : "";
     const sentence = `${head}: ${span}.${peakNote}`;
     trendFaq = { q: `Is ${t.name} growing?`, a: sentence };
+    const over = trend.length >= 24 ? "over two years" : `since ${esc(monthShort(first.month))}`;
+    trendTldr =
+      change < 2
+        ? `${name} sites with Chrome traffic have held about level ${over}.`
+        : `${name} sites with Chrome traffic are ${diff > 0 ? "up" : "down"} ${pctText(change)} ${over}.`;
     sections += block(
       "trend",
       `${name} adoption since ${esc(monthShort(first.month))}`,
@@ -485,6 +525,7 @@ ${co
 
   // Adoption by popularity bucket, as bars.
   let popularity = "";
+  let popularityTldr = "";
   if (all10k > 0 && top10k > 0) {
     const ratio = top10k / all10k / (t.sites / total);
     popularity =
@@ -493,6 +534,8 @@ ${co
         : ratio <= 0.8
           ? `Less common among popular sites: ${pct(top10k, all10k)} of the top 10k run it, against ${pct(t.sites, total)} of the crawl.`
           : `About as common in the top 10k (${pct(top10k, all10k)}) as across the crawl (${pct(t.sites, total)}).`;
+    if (ratio >= 1.25) popularityTldr = `Big sites use it more than most: ${n(top10k)} of the top 10k do.`;
+    else if (ratio <= 0.8) popularityTldr = `Big sites rarely use it: ${n(top10k)} of the top 10k do.`;
   }
   const rankRows = data.by_rank.filter((b) => b.rank_bucket !== null);
   const maxShare = Math.max(...rankRows.map((b) => pctNum(t.by_rank.find((r) => r.rank_bucket === b.rank_bucket)?.sites ?? 0, b.sites)), 1);
@@ -627,18 +670,36 @@ ${others.map((x, i) => `          ${alternativeLine(t, x, i === 0)}`).join("\n")
   ]);
   sections += block("faq", "Questions", qa.html);
 
+  // The short version, for people who read nothing else: what it is, then the numbers that say the most.
+  const tagline = TECH_COPY[slug]?.tagline;
+  const cwvTldr =
+    t.cwv.tested >= rules.cwvMinTested && data.cwv.tested > 0
+      ? `${pct(t.cwv.good, t.cwv.tested)} of its sites pass Core Web Vitals on mobile, against ${pct(data.cwv.good, data.cwv.tested)} across the web.`
+      : "";
+  const biggestTldr = t.top_sites.length >= 3 ? `The biggest sites running it include ${listAnd(t.top_sites.slice(0, 3).map((s) => esc(s.domain)))}.` : "";
+  const tldr = [
+    tagline ? `${name} is ${esc(tagline)}.` : "",
+    standingSentence(plan, t, main).trim(),
+    trendTldr,
+    popularityTldr,
+    cwvTldr,
+    biggestTldr,
+  ]
+    .filter(Boolean)
+    .slice(0, 5);
+
   const hero = `        <div class="seo-title">${techIcon(t, "l")}<div>
           <p class="label">${esc(cats.map((c) => c.name).join(" / ") || "Technology")}</p>
           <h1>${esc(heading)}</h1>
         </div></div>
-        <p class="lede">${n(t.sites)} of the ${n(total)} websites in HTTP Archive's ${esc(month)} crawl run ${name}.${change}${standingSentence(plan, t, main)}</p>${
+        <p class="lede">${n(t.sites)} of the ${n(total)} websites in HTTP Archive's ${esc(month)} crawl run ${name}.${change}</p>${
           t.note ? `\n        <p class="seo-flag">${esc(t.note)}</p>` : ""
         }${stats([
           { label: "Sites", value: n(t.sites) },
           { label: "Share of crawl", value: pct(t.sites, total) },
           { label: "Top 10k sites", value: all10k > 0 ? `${n(top10k)} <small>${pct(top10k, all10k)}</small>` : "0" },
           { label: "Top 1M sites", value: all1m > 0 ? `${n(top1m)} <small>${pct(top1m, all1m)}</small>` : "0" },
-        ])}`;
+        ])}${tldrBox(tldr)}${tocNav(sections)}`;
 
   const crumbs: Crumb[] = [{ name: "Home", path: "/" }, { name: "Companies using", path: HUB_PATH }];
   if (main) crumbs.push({ name: main.name, path: categoryPath(main.slug) });

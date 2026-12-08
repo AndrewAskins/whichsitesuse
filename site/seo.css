@@ -147,3 +147,15 @@ a.seo-table-name:hover span { text-decoration: underline; }
 .seo-alts { list-style: none; margin: var(--s4) 0 0; padding: 0; max-width: 68ch; }
 .seo-alts li { overflow-wrap: break-word; padding: var(--s3) 0; border-top: 1px solid var(--line); font-size: 15px; color: var(--muted); }
 .seo-alts li a { color: var(--ink); font-weight: 600; }
+
+/* TL;DR and "On this page" under the hero stats (technology pages) */
+.seo-tldr { margin: var(--s5) 0 0; padding: var(--s4) var(--s5); background: var(--surface); border: 1px solid var(--rule); box-shadow: inset 4px 0 0 var(--moon); max-width: 860px; }
+.seo-tldr .label { margin: 0 0 var(--s2); }
+.seo-tldr ul { margin: 0; padding-left: 1.1em; }
+.seo-tldr li { margin: 4px 0; font-size: 16px; overflow-wrap: break-word; }
+.seo-toc { display: flex; flex-wrap: wrap; align-items: center; gap: 6px var(--s4); margin: var(--s4) 0 0; font: 500 12px/1.6 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; }
+.seo-toc .label { margin: 0; color: var(--muted); }
+.seo-toc a { color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--rule); }
+.seo-toc a:hover { border-color: var(--ink); }
+html { scroll-padding-top: 16px; }
+@media (max-width: 560px) { .seo-tldr { padding: var(--s3) var(--s4); } .seo-tldr li { font-size: 15px; } .seo-toc { gap: 4px var(--s3); } }

@@ -68,7 +68,8 @@ export const GENERIC_TECHS: ReadonlySet<string> = new Set(["cart-functionality"]
 
 /**
  * Categories of plumbing that most sites run (CDNs, HSTS, HTTP/3, polyfills). They crowd out the
- * useful companions in "Often used with", so that block leaves them out while it has enough else.
+ * useful companions in "Often used with", so the dataset leaves them (and GENERIC_TECHS) out of
+ * co-usage before it picks each technology's top companions (src/seo/dataset.ts).
  */
 export const INFRA_CATEGORIES: ReadonlySet<string> = new Set([
   "CDN",

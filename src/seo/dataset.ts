@@ -1,8 +1,8 @@
 import type { Snapshot } from "../data/snapshot.js";
 import { CWV_GOOD } from "../data/schema.js";
-import { adultListSql, adultSitesSql } from "./adult.js";
+import { adultListSql, excludedSitesSql, sqlList } from "./adult.js";
 import type { CatalogEntry } from "./catalog.js";
-import { SEO_RULES, type SeoRules } from "./config.js";
+import { GENERIC_TECHS, INFRA_CATEGORIES, SEO_RULES, type SeoRules } from "./config.js";
 
 /**
  * The data behind the programmatic pages, built once a month from the snapshot
@@ -93,6 +93,15 @@ export function slugify(value: string): string {
   return value.toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 }
 
+/** SQL: the seo_tech row aliased `t` is neither plumbing (INFRA_CATEGORIES) nor a generic detection. */
+const usefulCompanion = (t: string) =>
+  [
+    INFRA_CATEGORIES.size > 0 ? `NOT coalesce(list_has_any(${t}.categories, [${sqlList(INFRA_CATEGORIES)}]::VARCHAR[]), false)` : "",
+    GENERIC_TECHS.size > 0 ? `${t}.slug NOT IN (${sqlList(GENERIC_TECHS)})` : "",
+  ]
+    .filter(Boolean)
+    .join(" AND ") || "true";
+
 const cwvTested = (p: string) =>
   `${p}lcp_p75_mobile IS NOT NULL AND ${p}inp_p75_mobile IS NOT NULL AND ${p}cls_p75_mobile IS NOT NULL`;
 const cwvGood = (p: string) =>
@@ -140,15 +149,15 @@ export async function buildSeoDataset(
     FROM site_tech st JOIN seo_tech t USING (tech_id) JOIN sites s USING (site_id)
     GROUP BY st.tech_id, s.rank_bucket`);
 
-  // Named sites leave out adult sites (src/seo/adult.ts); the counts above still include them.
+  // Named sites leave out adult and gambling sites (src/seo/adult.ts); the counts above still include them.
   // DISTINCT here and in the co-usage sample: a domain listed twice, or a share over 100%, is never right on a page.
   await q(adultListSql(opts.adultDomains ?? []));
-  await q(adultSitesSql());
+  await q(excludedSitesSql());
   const topSites = await q<{ tech_id: number; domain: string; rank_bucket: number }>(`
     SELECT tech_id, domain, rank_bucket FROM (
       SELECT DISTINCT st.tech_id, s.domain, s.rank_bucket
       FROM site_tech st JOIN seo_tech t USING (tech_id) JOIN sites s USING (site_id)
-      WHERE s.rank_bucket <= ${R.topSitesMaxRank} AND st.site_id NOT IN (SELECT site_id FROM adult_sites))
+      WHERE s.rank_bucket <= ${R.topSitesMaxRank} AND st.site_id NOT IN (SELECT site_id FROM excluded_sites))
     QUALIFY row_number() OVER (PARTITION BY tech_id ORDER BY rank_bucket, hash(domain), domain) <= ${R.topSites}`);
 
   const tlds = await q<{ tech_id: number; tld: string; sites: number }>(`
@@ -169,6 +178,8 @@ export async function buildSeoDataset(
     QUALIFY row_number() OVER (PARTITION BY tech_id ORDER BY sites DESC, version) <= ${R.maxVersions}`);
 
   // Co-usage on a 1-in-N hash sample: a full self-join of site_tech would be billions of pairs.
+  // Companions are cut to useful ones before the top N, so plumbing (CDNs, HSTS, polyfills) and
+  // generic detections never take the places: see INFRA_CATEGORIES and GENERIC_TECHS.
   const every = R.coUsageSampleEvery;
   await q(`
     CREATE OR REPLACE TEMP TABLE seo_sample AS
@@ -183,9 +194,10 @@ export async function buildSeoDataset(
       FROM seo_sample x JOIN seo_sample y ON x.site_id = y.site_id AND x.tech_id <> y.tech_id
       GROUP BY ALL)
     SELECT p.a, p.b, p.n, ca.n AS na, cb.n AS nb
-    FROM pairs p JOIN counts ca ON ca.tech_id = p.a JOIN counts cb ON cb.tech_id = p.b
+    FROM pairs p JOIN counts ca ON ca.tech_id = p.a JOIN counts cb ON cb.tech_id = p.b JOIN seo_tech tb ON tb.tech_id = p.b
     WHERE ca.n >= ${R.coUsageMinSample} AND p.n >= ${R.coUsageMinPair}
       AND (p.n::DOUBLE / ca.n) / (cb.n::DOUBLE / ${total}) >= ${R.coUsageMinLift}
+      AND ${usefulCompanion("tb")}
     QUALIFY row_number() OVER (PARTITION BY p.a ORDER BY p.n DESC, p.b) <= ${R.coUsageMax}`);
   const sampled = await q<{ tech_id: number; n: number }>("SELECT tech_id, count(*)::INTEGER AS n FROM seo_sample GROUP BY tech_id");
 

@@ -1,9 +1,13 @@
+import { registrableName, registrableNameSql, tldOf, tldSql } from "../data/tld.js";
+
 /**
- * Adult sites are left out of the named top-sites tables on the programmatic pages
- * (they're still counted everywhere else). Three signals, any one is enough: the
- * domain (or its parent) is on a maintained adult blocklist, the site runs an ad
- * network that only serves adult sites, or its domain has an adult term in it.
- * A false match only drops a site from a table, so the signals lean wide.
+ * Adult and gambling sites are left out of the named top-sites tables on the programmatic
+ * pages (they're still counted everywhere else). For adult sites three signals, any one is
+ * enough: the domain (or its parent) is on a maintained adult blocklist, the site runs an ad
+ * network that only serves adult sites, or its domain has an adult term in it. Gambling sites
+ * (mostly togel and slot spam that lands in the top lists) are caught by a gambling term in
+ * the domain's registrable name or a gambling TLD. A false match only drops a site from a
+ * table, so the signals lean wide.
  */
 
 /**
@@ -65,23 +69,55 @@ export const ADULT_DOMAIN_TERMS: readonly string[] = [
 /** Place names and words that contain a term above but aren't adult. */
 export const ADULT_DOMAIN_EXCEPTIONS: readonly string[] = ["essex", "sussex", "middlesex", "wessex", "sextant", "sexton"];
 
-const sqlList = (xs: readonly string[]) => xs.map((x) => `'${x.replace(/'/g, "''")}'`).join(", ");
+/**
+ * Substrings of a domain's registrable name ("2alexistogel" in 2alexistogel.com) that mark
+ * it as a gambling site. Togel, judi, gacor and sbobet are Indonesian gambling spam.
+ */
+export const GAMBLING_DOMAIN_TERMS: readonly string[] = ["togel", "casino", "judi", "gacor", "sbobet", "slot"];
 
 /**
- * SQL that creates TEMP TABLE adult_sites (site_id), from the snapshot's sites,
- * technologies and site_tech tables plus TEMP TABLE adult_list (domain), which
- * adultListSql fills. Only constants from this file go into it.
+ * Words that contain a gambling term but aren't gambling: Swedish and Danish castles (slott),
+ * Dutch locks (sloten), sloths, slot cars, booking time slots, Judith, judicial and prejudice.
  */
-export function adultSitesSql(): string {
+export const GAMBLING_DOMAIN_EXCEPTIONS: readonly string[] = ["slott", "sloten", "sloth", "slotcar", "timeslot", "judit", "judie", "judic"];
+
+/** TLDs only gambling sites use (fon.bet). */
+export const GAMBLING_TLDS: readonly string[] = ["bet", "casino", "poker"];
+
+/**
+ * The same test excludedSitesSql runs in SQL, for checking a published dataset (src/seo/check.ts).
+ * Exceptions are cut out of the name first, then any term left marks it.
+ */
+export function isGamblingDomain(domain: string): boolean {
+  const tld = tldOf(domain);
+  if (GAMBLING_TLDS.includes(tld)) return true;
+  let name = registrableName(domain, tld);
+  for (const e of GAMBLING_DOMAIN_EXCEPTIONS) name = name.split(e).join("");
+  return GAMBLING_DOMAIN_TERMS.some((t) => name.includes(t));
+}
+
+/** Strings as a SQL list ('a', 'b'), quotes doubled. Only for constants, never for input. */
+export const sqlList = (xs: Iterable<string>) => [...xs].map((x) => `'${x.replace(/'/g, "''")}'`).join(", ");
+
+/**
+ * SQL that creates TEMP TABLE excluded_sites (site_id): the adult and gambling sites, from
+ * the snapshot's sites, technologies and site_tech tables plus TEMP TABLE adult_list (domain),
+ * which adultListSql fills. Only constants from this file go into it.
+ */
+export function excludedSitesSql(): string {
   const pattern = ADULT_DOMAIN_TERMS.join("|");
   const exceptions = ADULT_DOMAIN_EXCEPTIONS.join("|");
   return `
-    CREATE OR REPLACE TEMP TABLE adult_sites AS
+    CREATE OR REPLACE TEMP TABLE excluded_sites AS
     SELECT DISTINCT st.site_id FROM site_tech st JOIN technologies t USING (tech_id)
     WHERE t.name IN (${sqlList(ADULT_AD_NETWORKS)})
     UNION
     SELECT site_id FROM sites
     WHERE regexp_matches(regexp_replace(domain, '${exceptions}', '', 'g'), '${pattern}')
+    UNION
+    SELECT site_id FROM sites
+    WHERE ${tldSql("lower(domain)")} IN (${sqlList(GAMBLING_TLDS)})
+      OR regexp_matches(regexp_replace(${registrableNameSql("lower(domain)")}, '${GAMBLING_DOMAIN_EXCEPTIONS.join("|")}', '', 'g'), '${GAMBLING_DOMAIN_TERMS.join("|")}')
     UNION
     SELECT s.site_id FROM sites s JOIN adult_list a ON a.domain = s.domain
     UNION

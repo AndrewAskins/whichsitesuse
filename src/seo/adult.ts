@@ -46,6 +46,7 @@ export async function fetchAdultBlocklist(fetchFn: typeof fetch = fetch): Promis
  */
 export const ADULT_DOMAINS_EXTRA: readonly string[] = [
   "av19t.com", // Korean adult video site, Google Analytics top 1k (Nov 2026)
+  "javwow.com", // Japanese adult video site, WordPress top sites (Nov 2026)
 ];
 
 /** HTTP Archive technology names of ad networks that serve adult sites. */

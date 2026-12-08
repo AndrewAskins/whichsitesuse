@@ -23,11 +23,21 @@ describe("marketing site pages", () => {
     }
   });
 
-  it("list every page in the sitemap", () => {
-    const sitemap = readFileSync("site/sitemap.xml", "utf8");
+  it("list every page in the pages sitemap", () => {
+    const sitemap = readFileSync("site/sitemap-pages.xml", "utf8");
     const missing = all
       .map((p) => relative("site", p).replace(/index\.html$/, ""))
       .filter((path) => !sitemap.includes(`<loc>https://whichsitesuse.com/${path}</loc>`));
     expect(missing).toEqual([]);
+  });
+});
+
+describe("sitemap index", () => {
+  it("points at the pages sitemap and the technology directory sitemap, and robots.txt points at the index", () => {
+    const index = readFileSync("site/sitemap.xml", "utf8");
+    expect(index).toContain("<sitemapindex");
+    const locs = [...index.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+    expect(locs).toEqual(["https://whichsitesuse.com/sitemap-pages.xml", "https://whichsitesuse.com/sitemaps/technologies.xml"]);
+    expect(readFileSync("site/robots.txt", "utf8")).toContain("Sitemap: https://whichsitesuse.com/sitemap.xml");
   });
 });

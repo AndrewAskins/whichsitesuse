@@ -1,24 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://whichsitesuse.com/</loc></url>
-  <url><loc>https://whichsitesuse.com/docs/</loc></url>
-  <url><loc>https://whichsitesuse.com/docs/connect/</loc></url>
-  <url><loc>https://whichsitesuse.com/docs/clay/</loc></url>
-  <url><loc>https://whichsitesuse.com/docs/api/</loc></url>
-  <url><loc>https://whichsitesuse.com/docs/api/filters/</loc></url>
-  <url><loc>https://whichsitesuse.com/docs/api/find-technologies/</loc></url>
-  <url><loc>https://whichsitesuse.com/docs/api/count-sites/</loc></url>
-  <url><loc>https://whichsitesuse.com/docs/api/search-sites/</loc></url>
-  <url><loc>https://whichsitesuse.com/docs/api/lookup-domain/</loc></url>
-  <url><loc>https://whichsitesuse.com/docs/api/get-balance/</loc></url>
-  <url><loc>https://whichsitesuse.com/docs/api/buy-credits/</loc></url>
-  <url><loc>https://whichsitesuse.com/docs/api/contact-support/</loc></url>
-  <url><loc>https://whichsitesuse.com/docs/credits/</loc></url>
-  <url><loc>https://whichsitesuse.com/docs/errors/</loc></url>
-  <url><loc>https://whichsitesuse.com/docs/data/</loc></url>
-  <url><loc>https://whichsitesuse.com/builtwith-alternative/</loc></url>
-  <url><loc>https://whichsitesuse.com/wappalyzer-alternative/</loc></url>
-  <url><loc>https://whichsitesuse.com/technographics/</loc></url>
-  <url><loc>https://whichsitesuse.com/privacy/</loc></url>
-  <url><loc>https://whichsitesuse.com/terms/</loc></url>
-</urlset>
+<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <!-- The marketing site and docs: one <loc> per static page in this folder. -->
+  <sitemap><loc>https://whichsitesuse.com/sitemap-pages.xml</loc></sitemap>
+  <!-- The technology directory: built by the API from the current monthly dataset (src/seo/pages.ts renderSitemap). -->
+  <sitemap><loc>https://whichsitesuse.com/sitemaps/technologies.xml</loc></sitemap>
+</sitemapindex>

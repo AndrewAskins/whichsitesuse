@@ -175,6 +175,10 @@ programmatic SEO plan"; the thresholds live only in `src/seo/config.ts`.
   static site: `/companies-using/*`, `/categories/*` and `/sitemaps/*` to the same path on `https://api.whichsitesuse.com`.
   Render serves a real file before a rewrite, so keep `site/companies-using/` and `site/categories/` empty.
   The API host's own robots.txt disallows these paths, so only the whichsitesuse.com copies get indexed.
+- Sitemaps: `site/sitemap.xml` is an index (the one robots.txt names) pointing at `site/sitemap-pages.xml` (the
+  static marketing and docs pages) and `/sitemaps/technologies.xml`, which the API builds from the current dataset:
+  the hub, `/categories/` and every indexable category and technology page, with the dataset's build date as lastmod.
+  It follows the indexing rules in `SEO_RULES`, so it grows and refreshes with each monthly dataset.
 - `npm run seo:export -- <dataset.json> <outDir>` writes the site plus every page as static files, for previews.
 
 ## Deploying on Render

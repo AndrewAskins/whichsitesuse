@@ -42,7 +42,7 @@ export interface SeoTechnology {
   /** Highest-ranked sites running it, best bucket first (stable hash order inside a bucket). */
   top_sites: { domain: string; rank_bucket: number }[];
   /** The override's featured example sites that run it in this crawl, in the override's order (src/seo/overrides.ts). */
-  featured?: string[];
+  featured?: { domain: string; rank_bucket: number | null }[];
   /** Estimated from a hash sample of sites; null when the sample is too small. */
   co_used: { slug: string; share: number; base_share: number }[] | null;
   cwv: CwvCount;
@@ -169,13 +169,13 @@ export async function buildSeoDataset(
   // Featured examples: keep only the listed domains the crawl detects the technology on, and never an excluded site.
   const featuredWanted = Object.entries(TECH_PAGE_OVERRIDES).flatMap(([slug, o]) => (o.examples?.featured ?? []).map((domain) => ({ slug, domain })));
   const featuredRows = featuredWanted.length
-    ? await q<{ slug: string; domain: string }>(`
-      SELECT DISTINCT t.slug, s.domain
+    ? await q<{ slug: string; domain: string; rank_bucket: number | null }>(`
+      SELECT DISTINCT t.slug, s.domain, s.rank_bucket
       FROM site_tech st JOIN seo_tech t USING (tech_id) JOIN sites s USING (site_id)
       WHERE t.slug || ' ' || s.domain IN (${sqlList(featuredWanted.map((f) => `${f.slug} ${f.domain}`))})
         AND st.site_id NOT IN (SELECT site_id FROM excluded_sites)`)
     : [];
-  const featuredFound = new Set(featuredRows.map((r) => `${r.slug} ${r.domain}`));
+  const featuredFound = new Map(featuredRows.map((r) => [`${r.slug} ${r.domain}`, r.rank_bucket ?? null]));
 
   const tlds = await q<{ tech_id: number; tld: string; sites: number }>(`
     SELECT tech_id, tld, sites FROM (
@@ -264,7 +264,11 @@ export async function buildSeoDataset(
         .map((r) => ({ domain: r.domain, rank_bucket: r.rank_bucket }))
         .sort((a, b) => a.rank_bucket - b.rank_bucket || a.domain.localeCompare(b.domain)),
       ...(TECH_PAGE_OVERRIDES[t.slug]?.examples
-        ? { featured: TECH_PAGE_OVERRIDES[t.slug]!.examples!.featured.filter((d) => featuredFound.has(`${t.slug} ${d}`)) }
+        ? {
+            featured: TECH_PAGE_OVERRIDES[t.slug]!.examples!.featured
+              .filter((d) => featuredFound.has(`${t.slug} ${d}`))
+              .map((domain) => ({ domain, rank_bucket: featuredFound.get(`${t.slug} ${domain}`)! })),
+          }
         : {}),
       co_used: sampledIds.has(t.tech_id)
         ? (pairMap.get(t.tech_id) ?? [])

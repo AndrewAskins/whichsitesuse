@@ -119,12 +119,20 @@ describe("technology page", () => {
   it("leads with the featured sites the dataset confirmed, and falls back to the most visited", () => {
     const t = plan.tech.get("shopify")!;
     expect(t.featured).toEqual([]); // none of the featured stores are in the fixture
-    t.featured = ["shop-h.com", "store-e.com", "shop-a.com"];
+    t.featured = [
+      { domain: "shop-h.com", rank_bucket: 10000 },
+      { domain: "store-e.com", rank_bucket: 100000 },
+      { domain: "shop-a.com", rank_bucket: 1000 },
+    ];
     try {
       const html = renderTechPage(plan, "shopify")!.html;
       expect(html).toContain("Shopify store examples from HTTP Archive's October 2026 crawl include shop-h.com, store-e.com and shop-a.com, out of 5 live stores");
       expect(html).toContain("like shop-h.com, store-e.com and shop-a.com. Real sites, not templates.");
       expect(html).toContain("Well-known live stores running Shopify in HTTP Archive's October 2026 crawl include shop-h.com, store-e.com and shop-a.com.");
+      expect(html).toContain("<h2>Well-known and most visited Shopify stores</h2>");
+      expect(html).toContain("Well-known sites running it include shop-h.com, store-e.com and shop-a.com.");
+      const cards = [...html.matchAll(/<li class="seo-card">.*?<strong>(.*?)<\/strong>/g)].map((m) => m[1]);
+      expect(cards.slice(0, 4)).toEqual(["shop-h.com", "store-e.com", "shop-a.com", "store-d.co.uk"]);
     } finally {
       t.featured = [];
     }

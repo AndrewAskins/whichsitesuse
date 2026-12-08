@@ -432,8 +432,12 @@ export function renderTechPage(plan: PagePlan, slug: string): RenderedPage | nul
   const examples = override?.examples;
   // Examples to name first: the featured sites the dataset confirmed (or, in a dataset built before
   // featured existed, the override's list as checked by hand), else the most visited sites.
-  const featured = examples ? (t.featured ?? examples.featured) : [];
-  const exampleDomains = featured.length >= 3 ? featured : t.top_sites.map((s) => s.domain);
+  const featuredSites = examples ? (t.featured ?? examples.featured.map((domain) => ({ domain, rank_bucket: undefined }))) : [];
+  const featured = featuredSites.length >= 3 ? featuredSites.map((s) => s.domain) : [];
+  const exampleDomains = featured.length > 0 ? featured : t.top_sites.map((s) => s.domain);
+  // The site cards: well-known examples first when there are enough of them, then the most visited.
+  const siteCards: { domain: string; rank_bucket?: number | null }[] =
+    featured.length > 0 ? [...featuredSites, ...t.top_sites.filter((s) => !featured.includes(s.domain))].slice(0, t.top_sites.length) : t.top_sites;
   const change = changeSentence(t, previousMonthOf(data.crawl_date));
 
   const top10k = within(t.by_rank, 10_000);
@@ -447,16 +451,16 @@ export function renderTechPage(plan: PagePlan, slug: string): RenderedPage | nul
   if (t.top_sites.length > 0) {
     sections += block(
       "sites",
-      examples ? `Most visited ${name} ${esc(examples.noun)}` : `Top sites using ${name}`,
+      examples ? (featured.length > 0 ? `Well-known and most visited ${name} ${esc(examples.noun)}` : `Most visited ${name} ${esc(examples.noun)}`) : `Top sites using ${name}`,
       `        <ol class="seo-grid seo-sites">
-${t.top_sites
+${siteCards
   .map(
     (s) =>
-      `          <li class="seo-card">${siteIcon(s.domain)}<span class="seo-card-text"><strong>${esc(s.domain)}</strong><span>${esc(labels.get(s.rank_bucket) ?? "")}</span></span></li>`,
+      `          <li class="seo-card">${siteIcon(s.domain)}<span class="seo-card-text"><strong>${esc(s.domain)}</strong><span>${esc(s.rank_bucket === undefined ? "" : (labels.get(s.rank_bucket) ?? ""))}</span></span></li>`,
   )
   .join("\n")}
         </ol>
-        <p class="seo-note">Highest Chrome UX Report popularity bucket first. Sites inside a bucket aren't ranked against each other.</p>`,
+        <p class="seo-note">${featured.length > 0 ? "Well-known examples first, then the highest Chrome UX Report popularity bucket first." : "Highest Chrome UX Report popularity bucket first."} Sites inside a bucket aren't ranked against each other.</p>`,
       `<a class="btn btn-small btn-secondary" href="#list">Get all ${n(t.sites)}</a>`,
     );
   }
@@ -688,7 +692,12 @@ ${others.map((x, i) => `          ${alternativeLine(t, x, i === 0)}`).join("\n")
     t.cwv.tested >= rules.cwvMinTested && data.cwv.tested > 0
       ? `${pct(t.cwv.good, t.cwv.tested)} of its sites pass Core Web Vitals on mobile, against ${pct(data.cwv.good, data.cwv.tested)} across the web.`
       : "";
-  const biggestTldr = t.top_sites.length >= 3 ? `The biggest sites running it include ${listAnd(t.top_sites.slice(0, 3).map((s) => esc(s.domain)))}.` : "";
+  const biggestTldr =
+    featured.length > 0
+      ? `Well-known sites running it include ${listAnd(featured.slice(0, 3).map(esc))}.`
+      : t.top_sites.length >= 3
+        ? `The biggest sites running it include ${listAnd(t.top_sites.slice(0, 3).map((s) => esc(s.domain)))}.`
+        : "";
   const tldr = [
     tagline ? `${name} is ${esc(tagline)}.` : "",
     standingSentence(plan, t, main).trim(),

@@ -5,7 +5,7 @@ import { SEO_FORMAT_VERSION, type SeoDataset } from "./dataset.js";
 /**
  * The SEO dataset on R2, next to the snapshots:
  *   seo/<crawl_date>/dataset.json
- *   seo/current.json -> { "crawl_date": "...", "key": "seo/<crawl_date>/dataset.json" }
+ *   seo/current.json -> { "crawl_date": "...", "key": "seo/<crawl_date>/dataset.json", "built_at": "..." }
  * It has its own pointer so a snapshot can publish before its pages do, and the pages
  * of the previous month keep serving until the new dataset is written.
  */
@@ -15,6 +15,8 @@ export const seoKey = (crawlDate: string) => `seo/${crawlDate}/dataset.json`;
 export interface SeoPointer {
   crawl_date: string;
   key: string;
+  /** When the dataset was built; tells a same-month rebuild apart (absent on pointers written before Dec 2026). */
+  built_at?: string;
 }
 
 const missing = (err: unknown) => (err as { name?: string }).name === "NoSuchKey";
@@ -42,7 +44,7 @@ export async function downloadSeoDataset(s3: S3Client, bucket: string, key: stri
 export async function uploadSeoDataset(s3: S3Client, bucket: string, data: SeoDataset): Promise<SeoPointer> {
   const key = seoKey(data.crawl_date);
   await s3.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: JSON.stringify(data), ContentType: "application/json" }));
-  const pointer: SeoPointer = { crawl_date: data.crawl_date, key };
+  const pointer: SeoPointer = { crawl_date: data.crawl_date, key, built_at: data.built_at };
   await s3.send(new PutObjectCommand({ Bucket: bucket, Key: SEO_CURRENT_KEY, Body: JSON.stringify(pointer), ContentType: "application/json" }));
   return pointer;
 }

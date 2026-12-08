@@ -1,11 +1,11 @@
 /* Article layout: one reading column for long-form pages (comparisons, guides, blog posts).
-   Tokens, buttons, tables, rows, steps and the FAQ come from styles.css; this file only sets the column,
-   the type scale for reading and how wide blocks (tables, card grids, code) break out of the column.
+   Tokens, buttons, tables, rows, steps and the FAQ come from styles.css; this file only sets the column
+   and the type scale for reading. Text, tables, grids and code all share one width and one left edge.
    Markup: see scripts/site-article-template.html. */
 
 .article {
-  --content: 680px;        /* about 70 characters of 18px Geist */
-  --wide-pad: 0px;         /* how far tables, grids and code reach past the text on each side */
+  --content: 880px;        /* text and tables share this width and left edge */
+  --wide-pad: 0px;         /* room for blocks to reach past the text; 0 keeps everything flush */
   --article-cols:
     [full-start] minmax(var(--gutter), 1fr)
     [wide-start] minmax(0, var(--wide-pad))
@@ -13,7 +13,6 @@
     [content-end] minmax(0, var(--wide-pad))
     [wide-end] minmax(var(--gutter), 1fr) [full-end];
 }
-@media (min-width: 1000px) { .article { --wide-pad: 100px; } }
 
 .article-hero,
 .article-section { display: grid; grid-template-columns: var(--article-cols); }

@@ -143,18 +143,19 @@ describe("parseGeo", () => {
 });
 
 describe("addTechReport", () => {
-  it("asks for the indexable technologies only, 10 a request, at most 3 requests at once", async () => {
+  it("asks for the indexable technologies only: adoption 10 a request, countries 1 a request, at most 6 at once", async () => {
     const api = fakeApi();
     const out = await addTechReport(dataset(), { fetchImpl: api.fetchImpl, rules });
     expect(out.requested).toBe(23);
-    expect(api.calls).toHaveLength(6); // 3 batches x (adoption + geo)
-    expect(api.maxInFlight()).toBeLessThanOrEqual(3);
+    expect(api.calls).toHaveLength(26); // 3 adoption batches + 23 single-technology geo requests
+    expect(api.maxInFlight()).toBeLessThanOrEqual(6);
     const adoption = api.calls.filter((c) => c.url.pathname === "/v1/adoption");
     expect(adoption.map((c) => c.url.searchParams.get("technology")!.split(",").length)).toEqual([10, 10, 3]);
     expect(adoption[0]!.url.origin + "/v1").toBe(TECH_REPORT_BASE);
     expect(Object.fromEntries(adoption[0]!.url.searchParams)).toMatchObject({ geo: "ALL", rank: "ALL", start: "2024-11-01", end: CRAWL });
     const geo = api.calls.filter((c) => c.url.pathname === "/v1/geo-breakdown");
-    expect(Object.fromEntries(geo[0]!.url.searchParams)).toMatchObject({ rank: "ALL", end: CRAWL });
+    expect(geo.map((c) => c.url.searchParams.get("technology")!.split(",").length)).toEqual(Array(23).fill(1));
+    expect(Object.fromEntries(geo[0]!.url.searchParams)).toMatchObject({ rank: "ALL", start: CRAWL, end: CRAWL });
     expect(api.calls.every((c) => !c.url.searchParams.get("technology")!.includes("Tech 99"))).toBe(true);
 
     expect(out).toMatchObject({ trend: 23, geo: 23, failedRequests: 0 });
@@ -182,17 +183,17 @@ describe("addTechReport", () => {
   });
 
   it("retries a failed request once, then gives up on that batch without failing", async () => {
-    // The second adoption batch answers 500 every time; the first geo batch fails once and then works.
+    // The second adoption batch answers 500 every time; Shopify's geo request fails once and then works.
     const api = fakeApi({
       fail: (u, attempt) =>
         u.pathname.endsWith("/adoption") && u.searchParams.get("technology")!.startsWith("Tech 10,")
           ? "500"
-          : u.pathname.endsWith("/geo-breakdown") && u.searchParams.get("technology")!.startsWith("Shopify,") && attempt === 1
+          : u.pathname.endsWith("/geo-breakdown") && u.searchParams.get("technology") === "Shopify" && attempt === 1
             ? "network"
             : null,
     });
     const out = await addTechReport(dataset(), { fetchImpl: api.fetchImpl, rules });
-    expect(api.calls).toHaveLength(8); // 6 + one retry each
+    expect(api.calls).toHaveLength(28); // 26 + one retry each
     expect(out.failedRequests).toBe(1);
     expect(byName(out.data, "Tech 12")).toMatchObject({ trend: null });
     expect(byName(out.data, "Tech 12").geo).not.toBeNull();
@@ -204,8 +205,8 @@ describe("addTechReport", () => {
     let calls = 0;
     const notFound = (async () => (calls++, new Response("no", { status: 404 }))) as unknown as typeof fetch;
     const out = await addTechReport(dataset(), { fetchImpl: notFound, rules });
-    expect(calls).toBe(6);
-    expect(out).toMatchObject({ trend: 0, geo: 0, failedRequests: 6 });
+    expect(calls).toBe(26);
+    expect(out).toMatchObject({ trend: 0, geo: 0, failedRequests: 26 });
 
     const broken = (() => {
       throw new Error("boom");
@@ -219,6 +220,6 @@ describe("addTechReport", () => {
     const hang = ((_: string, init?: RequestInit) =>
       new Promise((_, reject) => init?.signal?.addEventListener("abort", () => reject(init.signal!.reason)))) as unknown as typeof fetch;
     const out = await addTechReport(dataset(), { fetchImpl: hang, rules, timeoutMs: 20 });
-    expect(out).toMatchObject({ trend: 0, geo: 0, failedRequests: 6 });
+    expect(out).toMatchObject({ trend: 0, geo: 0, failedRequests: 26 });
   });
 });

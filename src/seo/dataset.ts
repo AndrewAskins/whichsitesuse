@@ -1,3 +1,4 @@
+import { registrableNameSql } from "../data/tld.js";
 import type { Snapshot } from "../data/snapshot.js";
 import { CWV_GOOD } from "../data/schema.js";
 import { adultListSql, excludedSitesSql, sqlList } from "./adult.js";
@@ -157,7 +158,9 @@ export async function buildSeoDataset(
     SELECT tech_id, domain, rank_bucket FROM (
       SELECT DISTINCT st.tech_id, s.domain, s.rank_bucket
       FROM site_tech st JOIN seo_tech t USING (tech_id) JOIN sites s USING (site_id)
-      WHERE s.rank_bucket <= ${R.topSitesMaxRank} AND st.site_id NOT IN (SELECT site_id FROM excluded_sites))
+      WHERE s.rank_bucket <= ${R.topSitesMaxRank} AND st.site_id NOT IN (SELECT site_id FROM excluded_sites)
+        -- The vendor's own site (squarespace.com, login.squarespace.com on the Squarespace page) isn't an example of a customer.
+        AND ${registrableNameSql("lower(s.domain)")} <> replace(t.slug, '-', ''))
     QUALIFY row_number() OVER (PARTITION BY tech_id ORDER BY rank_bucket, hash(domain), domain) <= ${R.topSites}`);
 
   const tlds = await q<{ tech_id: number; tld: string; sites: number }>(`

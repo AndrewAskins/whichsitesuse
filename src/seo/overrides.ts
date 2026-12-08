@@ -9,11 +9,46 @@ export interface TechPageOverride {
   heading: string;
   /** One or two sentences on what the count includes and misses. */
   detection?: string;
+  /**
+   * For platforms people browse for inspiration ("wordpress website examples"): the page leads with the
+   * live sites as examples. `noun` names them in the title and headings ("websites", "stores"), and `intro`
+   * is the line under the count that says these are real sites, not templates.
+   */
+  examples?: { noun: string; intro: string };
 }
 
 export const TECH_PAGE_OVERRIDES: Record<string, TechPageOverride> = {
+  wordpress: {
+    heading: "WordPress website examples",
+    examples: {
+      noun: "websites",
+      intro:
+        "Every site here is a live website running WordPress, not a theme demo, ordered by Chrome UX Report popularity so the most visited come first. When a few examples aren't enough, you can pull the full list of companies using WordPress.",
+    },
+  },
+  squarespace: {
+    heading: "Squarespace website examples",
+    examples: {
+      noun: "websites",
+      intro:
+        "Every site here is a live Squarespace website run by a real business or person, not a template from Squarespace's gallery. They're ordered by Chrome UX Report popularity, and the full list is there when you need more than a few examples.",
+    },
+  },
+  wix: {
+    heading: "Wix website examples",
+    examples: {
+      noun: "websites",
+      intro:
+        "Every site here is a live website built with Wix, taken from the latest crawl rather than an old roundup, and ordered by Chrome UX Report popularity. When a few examples aren't enough, you can pull the full list of companies using Wix.",
+    },
+  },
   shopify: {
-    heading: "Shopify stores list",
+    heading: "Shopify store examples",
+    examples: {
+      noun: "stores",
+      intro:
+        "Every store here is a live Shopify shop, ordered by Chrome UX Report popularity so the most visited stores come first. Below the examples you can get the full Shopify stores list and filter it by popularity, country domain or the apps a store runs.",
+    },
     detection:
       "A store counts when the crawler sees one of Shopify's own signals, such as its cookies, a powered-by header or requests to a myshopify.com address, or one of the Shopify apps that imply it. Plus and standard stores can't be told apart, and a custom headless front end that loads none of these signals can be missed.",
   },

@@ -64,6 +64,7 @@ export const ADULT_DOMAIN_TERMS: readonly string[] = [
   "erotic", "fuck", "milf", "rule34", "onlyfans", "chaturbate", "stripchat", "bongacams", "livejasmin",
   "camsoda", "spankbang", "redtube", "youporn", "brazzers", "eporner", "imagefap", "doujin", "bokep",
   "javhd", "orgasm", "escort", "fap",
+  "vasna", // Hindi erotic story sites (antarvasna, kamvasna) that reach the Wix and WordPress top sites
 ];
 
 /** Place names and words that contain a term above but aren't adult. */

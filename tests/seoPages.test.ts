@@ -91,8 +91,8 @@ describe("PagePlan", () => {
 describe("technology page", () => {
   it("answers the question with real counts and the shared header", () => {
     const html = renderTechPage(plan, "shopify")!.html;
-    expect(html).toContain("<h1>Shopify stores list</h1>");
-    expect(html).toContain("5 of the 8 websites in HTTP Archive's October 2026 crawl run Shopify.");
+    expect(html).toContain("<h1>Shopify store examples</h1>");
+    expect(html).toContain("Shopify store examples from HTTP Archive's October 2026 crawl include store-d.co.uk, shop-a.com, shop-h.com and store-e.com, out of 5 live stores running Shopify.");
     expect(html).toContain('<link rel="canonical" href="https://whichsitesuse.com/companies-using/shopify/">');
     expect(html).toContain('content="index,follow"');
     expect(html).toContain('class="site-header"');
@@ -107,13 +107,28 @@ describe("technology page", () => {
     expect(html.indexOf('id="sites"')).toBeLessThan(html.indexOf('id="faq"'));
   });
 
+  it("frames examples pages around the live sites, not templates", () => {
+    const html = renderTechPage(plan, "shopify")!.html;
+    expect(html).toContain('<p class="seo-intro">Every store here is a live Shopify shop');
+    expect(html).toContain("<h2>Most visited Shopify stores</h2>");
+    expect(html).toContain("What are some examples of Shopify stores?");
+    expect(html).not.toContain("What are the biggest websites using Shopify?");
+    expect(html).toContain('<meta name="description" content="5 live Shopify stores from HTTP Archive&#39;s October 2026 crawl, most visited first: store-d.co.uk, shop-a.com, shop-h.com and more. Real sites, not templates.">');
+  });
+
+  it("keeps the plain framing for pages without examples", () => {
+    const html = renderTechPage(plan, "klaviyo")!.html;
+    expect(html).not.toContain('class="seo-intro"');
+    expect(html).toContain("Top sites using Klaviyo");
+  });
+
   it("uses the generated heading when there is no override", () => {
     expect(renderTechPage(plan, "klaviyo")!.html).toContain("<h1>Which sites use Klaviyo?</h1>");
   });
 
   it("has unique metadata, an OG image and JSON-LD", () => {
     const html = renderTechPage(plan, "shopify")!.html;
-    expect(html).toMatch(/<title>Shopify stores list: 5 websites \(October 2026\) \| WhichSitesUse<\/title>/);
+    expect(html).toMatch(/<title>Shopify store examples: 5 live stores \(October 2026\) \| WhichSitesUse<\/title>/);
     expect(html).toContain('<meta property="og:image" content="https://api.whichsitesuse.com/og/companies-using/shopify.png">');
     expect(html).toContain('<meta name="twitter:card" content="summary_large_image">');
     const ld = JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)![1]!);

@@ -429,6 +429,7 @@ export function renderTechPage(plan: PagePlan, slug: string): RenderedPage | nul
   const main = plan.mainCategory(t);
   const override = TECH_PAGE_OVERRIDES[slug];
   const heading = techHeading(slug, t.name);
+  const examples = override?.examples;
   const change = changeSentence(t, previousMonthOf(data.crawl_date));
 
   const top10k = within(t.by_rank, 10_000);
@@ -442,7 +443,7 @@ export function renderTechPage(plan: PagePlan, slug: string): RenderedPage | nul
   if (t.top_sites.length > 0) {
     sections += block(
       "sites",
-      `Top sites using ${name}`,
+      examples ? `Most visited ${name} ${esc(examples.noun)}` : `Top sites using ${name}`,
       `        <ol class="seo-grid seo-sites">
 ${t.top_sites
   .map(
@@ -658,7 +659,14 @@ ${others.map((x, i) => `          ${alternativeLine(t, x, i === 0)}`).join("\n")
       a: `${n(t.sites)} websites ran ${name} in HTTP Archive's ${esc(month)} crawl, ${pct(t.sites, total)} of the ${n(total)} sites it covered.${change}`,
     },
     ...(biggest.length > 0
-      ? [{ q: `What are the biggest websites using ${t.name}?`, a: `By Chrome UX Report popularity, the highest-ranked sites running ${name} include ${biggest.join(", ")}.` }]
+      ? [
+          examples
+            ? {
+                q: `What are some examples of ${t.name} ${examples.noun}?`,
+                a: `Some of the most visited live ${examples.noun} running ${name} in HTTP Archive's ${esc(month)} crawl are ${listAnd(biggest)}. The full list has ${n(t.sites)}, ordered by Chrome UX Report popularity.`,
+              }
+            : { q: `What are the biggest websites using ${t.name}?`, a: `By Chrome UX Report popularity, the highest-ranked sites running ${name} include ${biggest.join(", ")}.` },
+        ]
       : []),
     ...(trendFaq ? [trendFaq] : []),
     ...(geoFaq ? [geoFaq] : []),
@@ -692,7 +700,13 @@ ${others.map((x, i) => `          ${alternativeLine(t, x, i === 0)}`).join("\n")
           <p class="label">${esc(cats.map((c) => c.name).join(" / ") || "Technology")}</p>
           <h1>${esc(heading)}</h1>
         </div></div>
-        <p class="lede">${n(t.sites)} of the ${n(total)} websites in HTTP Archive's ${esc(month)} crawl run ${name}.${change}</p>${
+        <p class="lede">${
+          examples && t.top_sites.length >= 3
+            ? `${esc(heading)} from HTTP Archive's ${esc(month)} crawl include ${listAnd(t.top_sites.slice(0, 4).map((s) => esc(s.domain)))}, out of ${n(t.sites)} live ${esc(examples.noun)} running ${name}.`
+            : `${n(t.sites)} of the ${n(total)} websites in HTTP Archive's ${esc(month)} crawl run ${name}.`
+        }${change}</p>${
+          examples ? `\n        <p class="seo-intro">${esc(examples.intro)}</p>` : ""
+        }${
           t.note ? `\n        <p class="seo-flag">${esc(t.note)}</p>` : ""
         }${stats([
           { label: "Sites", value: n(t.sites) },
@@ -710,8 +724,14 @@ ${others.map((x, i) => `          ${alternativeLine(t, x, i === 0)}`).join("\n")
     indexable,
     html: renderShell({
       path,
-      title: `${titleStart}: ${n(t.sites)} websites (${month}) | WhichSitesUse`,
-      description: `${n(t.sites)} websites ran ${t.name} in HTTP Archive's ${month} crawl. See the top sites using it${co.length >= 3 ? ", what they run alongside it" : ""} and pull the full list.`,
+      title: examples
+        ? `${titleStart}: ${n(t.sites)} live ${examples.noun} (${month}) | WhichSitesUse`
+        : `${titleStart}: ${n(t.sites)} websites (${month}) | WhichSitesUse`,
+      description: examples
+        ? `${n(t.sites)} live ${t.name} ${examples.noun} from HTTP Archive's ${month} crawl, most visited first${
+            t.top_sites.length >= 3 ? `: ${t.top_sites.slice(0, 3).map((s) => s.domain).join(", ")} and more` : ""
+          }. Real sites, not templates.`
+        : `${n(t.sites)} websites ran ${t.name} in HTTP Archive's ${month} crawl. See the top sites using it${co.length >= 3 ? ", what they run alongside it" : ""} and pull the full list.`,
       indexable,
       crumbs,
       ogImage: ogImage(path),

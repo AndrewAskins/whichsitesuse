@@ -1,4 +1,4 @@
-import { isGamblingDomain } from "./adult.js";
+import { isGamblingDomain, isPiracyDomain } from "./adult.js";
 import { hasCategoryNoun } from "./categoryNouns.js";
 import type { SeoDataset } from "./dataset.js";
 
@@ -11,6 +11,8 @@ export interface SeoDatasetCheck {
   adult_top_sites: number;
   /** Top-sites entries with a gambling term in their name or a gambling TLD (isGamblingDomain). */
   gambling_top_sites: number;
+  /** Top-sites entries that are piracy or modded-app sites (isPiracyDomain). */
+  piracy_top_sites: number;
   /** Co-usage shares above 100%. */
   co_usage_over_100: number;
   /** Categories with no words in categoryNouns.ts: their pages say "{name} technology". Logged, not blocking. */
@@ -27,6 +29,7 @@ export function checkSeoDataset(data: SeoDataset, adultDomains: readonly string[
     duplicate_lists: 0,
     adult_top_sites: 0,
     gambling_top_sites: 0,
+    piracy_top_sites: 0,
     co_usage_over_100: 0,
     unnamed_categories: data.categories.map((c) => c.name).filter((name) => !hasCategoryNoun(name)),
     examples: [],
@@ -37,6 +40,7 @@ export function checkSeoDataset(data: SeoDataset, adultDomains: readonly string[
     if (lists.some(hasDupes)) (check.duplicate_lists++, note(`duplicate in ${t.slug}`));
     for (const s of t.top_sites) if (isAdult(s.domain)) (check.adult_top_sites++, note(`adult ${s.domain} on ${t.slug}`));
     for (const s of t.top_sites) if (isGamblingDomain(s.domain)) (check.gambling_top_sites++, note(`gambling ${s.domain} on ${t.slug}`));
+    for (const s of t.top_sites) if (isPiracyDomain(s.domain)) (check.piracy_top_sites++, note(`piracy ${s.domain} on ${t.slug}`));
     for (const c of t.co_used ?? []) if (c.share > 1 || c.base_share > 1) (check.co_usage_over_100++, note(`${c.slug} over 100% on ${t.slug}`));
   }
   for (const c of data.categories) if (hasDupes(c.technologies)) (check.duplicate_lists++, note(`duplicate in category ${c.slug}`));
@@ -44,4 +48,4 @@ export function checkSeoDataset(data: SeoDataset, adultDomains: readonly string[
 }
 
 export const checkPassed = (c: SeoDatasetCheck) =>
-  c.duplicate_lists === 0 && c.adult_top_sites === 0 && c.gambling_top_sites === 0 && c.co_usage_over_100 === 0;
+  c.duplicate_lists === 0 && c.adult_top_sites === 0 && c.gambling_top_sites === 0 && c.piracy_top_sites === 0 && c.co_usage_over_100 === 0;

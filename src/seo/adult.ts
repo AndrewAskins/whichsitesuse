@@ -1,7 +1,7 @@
 import { registrableName, registrableNameSql, tldOf, tldSql } from "../data/tld.js";
 
 /**
- * Adult and gambling sites are left out of the named top-sites tables on the programmatic
+ * Adult, gambling and piracy sites are left out of the named top-sites tables on the programmatic
  * pages (they're still counted everywhere else). For adult sites three signals, any one is
  * enough: the domain (or its parent) is on a maintained adult blocklist, the site runs an ad
  * network that only serves adult sites, or its domain has an adult term in it. Gambling sites
@@ -46,6 +46,9 @@ export async function fetchAdultBlocklist(fetchFn: typeof fetch = fetch): Promis
  */
 export const ADULT_DOMAINS_EXTRA: readonly string[] = [
   "av19t.com", // Korean adult video site, Google Analytics top 1k (Nov 2026)
+  "javwow.com", // Japanese adult video site, WordPress top sites (Nov 2026)
+  "19damoa.org", // Korean adult link directory, Wix top sites (Nov 2026)
+  "xn--18-3qi3cza3b2a2dxc4b9a.com", // Thai "free 18+ movies" site, WordPress top sites (Nov 2026)
 ];
 
 /** HTTP Archive technology names of ad networks that serve adult sites. */
@@ -64,6 +67,7 @@ export const ADULT_DOMAIN_TERMS: readonly string[] = [
   "erotic", "fuck", "milf", "rule34", "onlyfans", "chaturbate", "stripchat", "bongacams", "livejasmin",
   "camsoda", "spankbang", "redtube", "youporn", "brazzers", "eporner", "imagefap", "doujin", "bokep",
   "javhd", "orgasm", "escort", "fap",
+  "vasna", // Hindi erotic story sites (antarvasna, kamvasna) that reach the Wix and WordPress top sites
 ];
 
 /** Place names and words that contain a term above but aren't adult. */
@@ -72,11 +76,12 @@ export const ADULT_DOMAIN_EXCEPTIONS: readonly string[] = ["essex", "sussex", "m
 /**
  * Substrings of a domain's registrable name ("2alexistogel" in 2alexistogel.com) that mark
  * it as a gambling site. Togel, toto, judi, gacor, maxwin and sbobet are Indonesian gambling
- * spam; the rest are sportsbooks, casinos and lotteries in several languages.
+ * spam; the rest are sportsbooks, casinos and lotteries in several languages. Winbox is a
+ * Malaysian online casino (winboxmy.ai reached the Wix top sites, Nov 2026).
  */
 export const GAMBLING_DOMAIN_TERMS: readonly string[] = [
   "togel", "toto", "casino", "kasino", "judi", "gacor", "maxwin", "sbobet", "slot", "poker", "bingo", "jackpot",
-  "lotto", "lottery", "apuesta", "aposta", "betting", "wager", "melbet",
+  "lotto", "lottery", "apuesta", "aposta", "betting", "wager", "melbet", "winbox",
 ];
 
 /**
@@ -101,6 +106,35 @@ export const GAMBLING_DOMAIN_EXCEPTIONS: readonly string[] = [
 
 /** Registrable names that are a term on their own but aren't gambling (TOTO, the toilet maker). */
 export const GAMBLING_NAME_EXCEPTIONS: readonly string[] = ["toto"];
+
+/**
+ * Substrings of a domain's registrable name that mark a piracy or modded-app site: APK
+ * repackagers (liteapks, apkvision), torrent indexes and warez sites.
+ */
+export const PIRACY_DOMAIN_TERMS: readonly string[] = ["apk", "torrent", "warez"];
+
+/** Words that contain a piracy term but aren't piracy (napkins). */
+export const PIRACY_DOMAIN_EXCEPTIONS: readonly string[] = ["napkin"];
+
+/**
+ * Piracy sites no term catches, added by hand when one shows up in a top-sites table;
+ * matched like a blocklist entry, subdomains included.
+ */
+export const PIRACY_DOMAINS: readonly string[] = [
+  "tamildhool.tech", // Tamil TV serials without a licence, WordPress top sites (Nov 2026)
+  "blacktoonurls.com", // links to Blacktoon, a webtoon piracy site, Wix top sites (Nov 2026)
+  "tvwikilnk1.org", // links to TVWiki, a Korean TV piracy site, Wix top sites (Nov 2026)
+  "animewitcher.com", // anime streaming without a licence, Wix top sites (Nov 2026)
+];
+
+/** The same test excludedSitesSql runs in SQL for piracy, for checking a published dataset. */
+export function isPiracyDomain(domain: string): boolean {
+  const d = domain.toLowerCase();
+  if (PIRACY_DOMAINS.includes(d) || PIRACY_DOMAINS.includes(d.replace(/^[^.]+\./, ""))) return true;
+  let name = registrableName(d, tldOf(d));
+  for (const e of PIRACY_DOMAIN_EXCEPTIONS) name = name.split(e).join("");
+  return PIRACY_DOMAIN_TERMS.some((t) => name.includes(t));
+}
 
 /** TLDs only gambling sites use (fon.bet). */
 export const GAMBLING_TLDS: readonly string[] = ["bet", "casino", "poker"];
@@ -146,7 +180,7 @@ export function isGamblingDomain(domain: string): boolean {
 export const sqlList = (xs: Iterable<string>) => [...xs].map((x) => `'${x.replace(/'/g, "''")}'`).join(", ");
 
 /**
- * SQL that creates TEMP TABLE excluded_sites (site_id): the adult and gambling sites, from
+ * SQL that creates TEMP TABLE excluded_sites (site_id): the adult, gambling and piracy sites, from
  * the snapshot's sites, technologies and site_tech tables plus TEMP TABLE adult_list (domain),
  * which adultListSql fills. Only constants from this file go into it.
  */
@@ -165,6 +199,11 @@ export function excludedSitesSql(): string {
     WHERE ${tldSql("lower(domain)")} IN (${sqlList(GAMBLING_TLDS)})
       OR (${gamblingNameSql("lower(domain)")} NOT IN (${sqlList(GAMBLING_NAME_EXCEPTIONS)})
         AND regexp_matches(regexp_replace(${gamblingNameSql("lower(domain)")}, '${GAMBLING_DOMAIN_EXCEPTIONS.join("|")}', '', 'g'), '${GAMBLING_DOMAIN_TERMS.join("|")}|${GAMBLING_BET_PATTERN}'))
+    UNION
+    SELECT site_id FROM sites
+    WHERE regexp_matches(regexp_replace(${registrableNameSql("lower(domain)")}, '${PIRACY_DOMAIN_EXCEPTIONS.join("|")}', '', 'g'), '${PIRACY_DOMAIN_TERMS.join("|")}')
+      OR lower(domain) IN (${sqlList(PIRACY_DOMAINS)})
+      OR regexp_replace(lower(domain), '^[^.]+\\.', '') IN (${sqlList(PIRACY_DOMAINS)})
     UNION
     SELECT s.site_id FROM sites s JOIN adult_list a ON a.domain = s.domain
     UNION

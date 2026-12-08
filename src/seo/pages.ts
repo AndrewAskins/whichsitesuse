@@ -430,6 +430,15 @@ export function renderTechPage(plan: PagePlan, slug: string): RenderedPage | nul
   const main = plan.mainCategory(t);
   const override = TECH_PAGE_OVERRIDES[slug];
   const heading = techHeading(slug, t.name);
+  const examples = override?.examples;
+  // Examples to name first: the featured sites the dataset confirmed (or, in a dataset built before
+  // featured existed, the override's list as checked by hand), else the most visited sites.
+  const featuredSites = examples ? (t.featured ?? examples.featured.map((domain) => ({ domain, rank_bucket: undefined }))) : [];
+  const featured = featuredSites.length >= 3 ? featuredSites.map((s) => s.domain) : [];
+  const exampleDomains = featured.length > 0 ? featured : t.top_sites.map((s) => s.domain);
+  // The site cards: well-known examples first when there are enough of them, then the most visited.
+  const siteCards: { domain: string; rank_bucket?: number | null }[] =
+    featured.length > 0 ? [...featuredSites, ...t.top_sites.filter((s) => !featured.includes(s.domain))].slice(0, t.top_sites.length) : t.top_sites;
   const change = changeSentence(t, previousMonthOf(data.crawl_date));
 
   const top10k = within(t.by_rank, 10_000);
@@ -443,16 +452,16 @@ export function renderTechPage(plan: PagePlan, slug: string): RenderedPage | nul
   if (t.top_sites.length > 0) {
     sections += block(
       "sites",
-      `Top sites using ${name}`,
+      examples ? (featured.length > 0 ? `Well-known and most visited ${name} ${esc(examples.noun)}` : `Most visited ${name} ${esc(examples.noun)}`) : `Top sites using ${name}`,
       `        <ol class="seo-grid seo-sites">
-${t.top_sites
+${siteCards
   .map(
     (s) =>
-      `          <li class="seo-card">${siteIcon(s.domain)}<span class="seo-card-text"><strong>${esc(s.domain)}</strong><span>${esc(labels.get(s.rank_bucket) ?? "")}</span></span></li>`,
+      `          <li class="seo-card">${siteIcon(s.domain)}<span class="seo-card-text"><strong>${esc(s.domain)}</strong><span>${esc(s.rank_bucket === undefined ? "" : (labels.get(s.rank_bucket) ?? ""))}</span></span></li>`,
   )
   .join("\n")}
         </ol>
-        <p class="seo-note">Highest Chrome UX Report popularity bucket first. Sites inside a bucket aren't ranked against each other.</p>`,
+        <p class="seo-note">${featured.length > 0 ? "Well-known examples first, then the highest Chrome UX Report popularity bucket first." : "Highest Chrome UX Report popularity bucket first."} Sites inside a bucket aren't ranked against each other.</p>`,
       `<a class="btn btn-small btn-secondary" href="#list">Get all ${n(t.sites)}</a>`,
     );
   }
@@ -659,7 +668,14 @@ ${others.map((x, i) => `          ${alternativeLine(t, x, i === 0)}`).join("\n")
       a: `${n(t.sites)} websites ran ${name} in HTTP Archive's ${esc(month)} crawl, ${pct(t.sites, total)} of the ${n(total)} sites it covered.${change}`,
     },
     ...(biggest.length > 0
-      ? [{ q: `What are the biggest websites using ${t.name}?`, a: `By Chrome UX Report popularity, the highest-ranked sites running ${name} include ${biggest.join(", ")}.` }]
+      ? [
+          examples
+            ? {
+                q: `What are some examples of ${t.name} ${examples.noun}?`,
+                a: `${featured.length >= 3 ? `Well-known live ${examples.noun} running ${name} in HTTP Archive's ${esc(month)} crawl include ${listAnd(featured.map((d) => esc(d)))}. The most visited include ${listAnd(t.top_sites.filter((s) => !featured.includes(s.domain)).slice(0, 5).map((s) => esc(s.domain)))}.` : `Some of the most visited live ${examples.noun} running ${name} in HTTP Archive's ${esc(month)} crawl are ${listAnd(biggest)}.`} The full list has ${n(t.sites)}, ordered by Chrome UX Report popularity.`,
+              }
+            : { q: `What are the biggest websites using ${t.name}?`, a: `By Chrome UX Report popularity, the highest-ranked sites running ${name} include ${biggest.join(", ")}.` },
+        ]
       : []),
     ...(trendFaq ? [trendFaq] : []),
     ...(geoFaq ? [geoFaq] : []),
@@ -677,7 +693,12 @@ ${others.map((x, i) => `          ${alternativeLine(t, x, i === 0)}`).join("\n")
     t.cwv.tested >= rules.cwvMinTested && data.cwv.tested > 0
       ? `${pct(t.cwv.good, t.cwv.tested)} of its sites pass Core Web Vitals on mobile, against ${pct(data.cwv.good, data.cwv.tested)} across the web.`
       : "";
-  const biggestTldr = t.top_sites.length >= 3 ? `The biggest sites running it include ${listAnd(t.top_sites.slice(0, 3).map((s) => esc(s.domain)))}.` : "";
+  const biggestTldr =
+    featured.length > 0
+      ? `Well-known sites running it include ${listAnd(featured.slice(0, 3).map(esc))}.`
+      : t.top_sites.length >= 3
+        ? `The biggest sites running it include ${listAnd(t.top_sites.slice(0, 3).map((s) => esc(s.domain)))}.`
+        : "";
   const tldr = [
     tagline ? `${name} is ${esc(tagline)}.` : "",
     standingSentence(plan, t, main).trim(),
@@ -693,7 +714,13 @@ ${others.map((x, i) => `          ${alternativeLine(t, x, i === 0)}`).join("\n")
           <p class="label">${esc(cats.map((c) => c.name).join(" / ") || "Technology")}</p>
           <h1>${esc(heading)}</h1>
         </div></div>
-        <p class="lede">${n(t.sites)} of the ${n(total)} websites in HTTP Archive's ${esc(month)} crawl run ${name}.${change}</p>${
+        <p class="lede">${
+          examples && exampleDomains.length >= 3
+            ? `${esc(heading)} from HTTP Archive's ${esc(month)} crawl include ${listAnd(exampleDomains.slice(0, 4).map((d) => esc(d)))}, out of ${n(t.sites)} live ${esc(examples.noun)} running ${name}.`
+            : `${n(t.sites)} of the ${n(total)} websites in HTTP Archive's ${esc(month)} crawl run ${name}.`
+        }${change}</p>${
+          examples ? `\n        <p class="seo-intro">${esc(examples.intro)}</p>` : ""
+        }${
           t.note ? `\n        <p class="seo-flag">${esc(t.note)}</p>` : ""
         }${stats([
           { label: "Sites", value: n(t.sites) },
@@ -711,8 +738,14 @@ ${others.map((x, i) => `          ${alternativeLine(t, x, i === 0)}`).join("\n")
     indexable,
     html: renderShell({
       path,
-      title: `${titleStart}: ${n(t.sites)} websites (${month}) | WhichSitesUse`,
-      description: `${n(t.sites)} websites ran ${t.name} in HTTP Archive's ${month} crawl. See the top sites using it${co.length >= 3 ? ", what they run alongside it" : ""} and pull the full list.`,
+      title: examples
+        ? `${titleStart}: ${n(t.sites)} live ${examples.noun} (${month}) | WhichSitesUse`
+        : `${titleStart}: ${n(t.sites)} websites (${month}) | WhichSitesUse`,
+      description: examples
+        ? `${heading} from HTTP Archive's ${month} crawl: ${n(t.sites)} live ${examples.noun}, most visited first${
+            exampleDomains.length >= 3 ? `, like ${listAnd(exampleDomains.slice(0, 3))}` : ""
+          }. Real sites, not templates.`
+        : `${n(t.sites)} websites ran ${t.name} in HTTP Archive's ${month} crawl. See the top sites using it${co.length >= 3 ? ", what they run alongside it" : ""} and pull the full list.`,
       indexable,
       crumbs,
       ogImage: ogImage(path),

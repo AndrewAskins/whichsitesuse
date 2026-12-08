@@ -7,6 +7,7 @@ import {
   excludedSitesSql,
   fetchAdultBlocklist,
   isGamblingDomain,
+  isPiracyDomain,
   parseHostsList,
 } from "../src/seo/adult.js";
 import { checkPassed, checkSeoDataset } from "../src/seo/check.js";
@@ -86,7 +87,8 @@ describe("gambling domains", () => {
       "bet365.com", "betway.co.za", "betpawa.co.tz", "casinoplus.com.ph", "elephantbet.co.mz", "superbet.pl", "1x-betpk.mobi",
       "id-1xbet-mobile.com", "kingsofbets.com", "166bet.com", "melbetegypt.com", "olxtoto333.com", "mawartotobersih.com",
       "maxwinexch99.com", "apuestatotal.com", "centraldasapostas.net", "ohiolottery.com", "mybarbadoslottery.com",
-      "pba.bplay.bet.ar", "unibet.co.uk", "politicalbetting.com", "youwager.lv", "jackpotcity.co.za", "meccabingo.com"]) {
+      "pba.bplay.bet.ar", "unibet.co.uk", "politicalbetting.com", "youwager.lv", "jackpotcity.co.za", "meccabingo.com",
+      "winboxmy.ai", "bettomax.com"]) {
       expect(isGamblingDomain(d), d).toBe(true);
     }
   });
@@ -132,6 +134,37 @@ describe("gambling domains", () => {
   });
 });
 
+describe("piracy sites", () => {
+  const piracy = ["liteapks.com", "apkvision.org", "thepiratetorrents.net", "tamildhool.tech", "www.tamildhool.tech", "TVwikilnk1.org"];
+  const fine = ["napkins.com", "discogs.com", "techcrunch.com", "apple.com"];
+
+  it("matches APK, torrent and listed piracy sites, not napkins", () => {
+    for (const d of piracy) expect(isPiracyDomain(d), d).toBe(true);
+    for (const d of fine) expect(isPiracyDomain(d), d).toBe(false);
+  });
+
+  it("agrees with the SQL the dataset runs", async () => {
+    const domains = [...piracy, ...fine].map((d) => d.toLowerCase());
+    const snap = await Snapshot.open(
+      await buildFixtureSnapshot({
+        technologies: QUERY_FIXTURE_ROWS.technologies,
+        sites: domains.map((domain, i) => site({ site_id: i + 1, domain, root_url: `https://${domain}/`, rank_bucket: 1000, tld: null })),
+        site_tech: [],
+      }),
+      { serveHttpArchive: true },
+    );
+    try {
+      await snap.query(adultListSql([]));
+      await snap.query(excludedSitesSql());
+      const rows = await snap.query<{ domain: string }>("SELECT domain FROM sites JOIN excluded_sites USING (site_id) ORDER BY domain");
+      expect(rows.map((r) => r.domain)).toEqual(domains.filter(isPiracyDomain).sort());
+      expect(rows).toHaveLength(piracy.length);
+    } finally {
+      snap.close();
+    }
+  });
+});
+
 describe("the adult blocklist", () => {
   it("reads domains from a hosts file", () => {
     const text = "# comment\n0.0.0.0 0.0.0.0\n127.0.0.1 localhost\n0.0.0.0 qorno.com\n0.0.0.0 www.Qorno.com\n0.0.0.0 okxxx1.com # note\n\n";
@@ -152,7 +185,7 @@ describe("the adult blocklist", () => {
 describe("checkSeoDataset", () => {
   it("passes the filtered dataset", () => {
     const check = checkSeoDataset(data, ["qorno.com", "listed-k.com"]);
-    expect(check).toMatchObject({ duplicate_lists: 0, adult_top_sites: 0, gambling_top_sites: 0, co_usage_over_100: 0 });
+    expect(check).toMatchObject({ duplicate_lists: 0, adult_top_sites: 0, gambling_top_sites: 0, piracy_top_sites: 0, co_usage_over_100: 0 });
     expect(checkPassed(check)).toBe(true);
   });
 
@@ -169,13 +202,14 @@ describe("checkSeoDataset", () => {
             { domain: "aznude.com", rank_bucket: 1000 },
             { domain: "2alexistogel.com", rank_bucket: 1000 },
             { domain: "fon.bet", rank_bucket: 1000 },
+            { domain: "liteapks.com", rank_bucket: 1000 },
           ],
           co_used: [{ slug: "klaviyo", share: 1.6, base_share: 0.4 }],
         },
       ],
     };
     const check = checkSeoDataset(bad, ["aznude.com"]);
-    expect(check).toMatchObject({ duplicate_lists: 1, adult_top_sites: 1, gambling_top_sites: 2, co_usage_over_100: 1 });
+    expect(check).toMatchObject({ duplicate_lists: 1, adult_top_sites: 1, gambling_top_sites: 2, piracy_top_sites: 1, co_usage_over_100: 1 });
     expect(checkPassed(check)).toBe(false);
   });
 });

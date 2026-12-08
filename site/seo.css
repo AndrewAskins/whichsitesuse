@@ -7,7 +7,9 @@
 .seo-title { display: flex; align-items: center; gap: var(--s4); }
 .seo-title .label { margin: 0 0 var(--s2); }
 .seo-title h1 { margin: 0; }
-.page-hero .lede { margin-top: var(--s4); }
+.page-hero .lede { margin-top: var(--s4); overflow-wrap: anywhere; }
+/* Examples pages (e.g. /companies-using/wordpress/): one line under the count saying these are live sites, not templates */
+.seo-intro { margin: var(--s3) 0 0; max-width: 62ch; color: var(--muted); }
 .seo-flag { border: 1px solid var(--rule); box-shadow: inset 4px 0 0 var(--moon); padding: var(--s3) var(--s4); background: var(--surface); max-width: 62ch; font-size: 15px; }
 .seo-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: var(--s5) 0 0; border-top: 1px solid var(--rule); border-left: 1px solid var(--rule); }
 .seo-stats > div { padding: var(--s3) var(--s4); border-right: 1px solid var(--rule); border-bottom: 1px solid var(--rule); background: var(--surface); }

@@ -354,7 +354,10 @@ function alternativeLine(t: SeoTechnology, other: SeoTechnology, first: boolean)
       : ratio <= 0.8
         ? `, but fewer of them are big: ${n(theirs)} in the top 100k against ${esc(t.name)}'s ${n(mine)}`
         : `, with ${n(theirs)} in the top 100k`;
-  return `<li><a href="${techPath(other.slug)}">${esc(other.name)}</a>${tagline ? ` is ${esc(tagline)}.` : "."} ${size}${big}.</li>`;
+  const link = `<a href="${techPath(other.slug)}">${esc(other.name)}</a>`;
+  // Without a written tagline the size sentence names the technology itself ("Tistory is on ...").
+  if (!tagline) return `<li>${link}${size.replace(/^It's/, " is")}${big}.</li>`;
+  return `<li>${link} is ${esc(tagline)}. ${size}${big}.</li>`;
 }
 
 const tldrBox = (items: string[]) =>

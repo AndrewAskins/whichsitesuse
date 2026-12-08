@@ -381,14 +381,17 @@ describe("technology page content", () => {
     const rival = (slug: string, name: string, sites: number) => ({ ...data.technologies.find((t) => t.slug === "shopify")!, slug, name, sites, top_sites: [] });
     const withRivals: SeoDataset = {
       ...data,
-      technologies: [...data.technologies, rival("woocommerce", "WooCommerce", 9), rival("magento", "Magento", 2)],
-      categories: data.categories.map((c) => (c.name === "Ecommerce" ? { ...c, technologies: [...c.technologies, "woocommerce", "magento"] } : c)),
+      technologies: [...data.technologies, rival("woocommerce", "WooCommerce", 9), rival("magento", "Magento", 2), rival("no-copy-shop", "NoCopyShop", 1)],
+      categories: data.categories.map((c) => (c.name === "Ecommerce" ? { ...c, technologies: [...c.technologies, "woocommerce", "magento", "no-copy-shop"] } : c)),
     };
     const html = renderTechPage(new PagePlan(withRivals, rules), "shopify")!.html;
     expect(html).toContain('id="compare"');
     const alts = html.match(/<ul class="seo-alts">[^]*?<\/ul>/)?.[0] ?? "";
     expect(alts).toContain('<li><a href="/companies-using/woocommerce/">WooCommerce</a> is a free plugin');
     expect(alts).toContain("times as many sites as Shopify");
+    // A rival with no written tagline still reads as a sentence.
+    expect(alts).toContain('<a href="/companies-using/no-copy-shop/">NoCopyShop</a> is on ');
+    expect(alts).not.toMatch(/<\/a>\. It's/);
   });
 
   it("keeps the written copy free of numbers, so it never goes stale", async () => {

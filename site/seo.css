@@ -139,3 +139,11 @@ a.seo-table-name:hover span { text-decoration: underline; }
 .seo-table tr.is-self th, .seo-table tr.is-self td { background: var(--bg); }
 .seo-table tr.is-self th { box-shadow: inset 3px 0 0 var(--moon); font-weight: 600; }
 @media (max-width: 560px) { .seo-table th, .seo-table td { padding: 9px 8px; } .seo-table, .seo-table tbody th { font-size: 14px; } .seo-table th:nth-child(3), .seo-table td:nth-child(3) { display: none; } }
+
+/* Written overview (technology pages): plain prose at reading width */
+.seo-prose { max-width: 68ch; overflow-wrap: break-word; }
+.seo-prose p { margin: 0 0 var(--s3); }
+.seo-prose h3 { margin: var(--s4) 0 var(--s2); font-size: 17px; }
+.seo-alts { list-style: none; margin: var(--s4) 0 0; padding: 0; max-width: 68ch; }
+.seo-alts li { overflow-wrap: break-word; padding: var(--s3) 0; border-top: 1px solid var(--line); font-size: 15px; color: var(--muted); }
+.seo-alts li a { color: var(--ink); font-weight: 600; }

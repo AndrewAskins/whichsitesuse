@@ -280,6 +280,81 @@ export function trendChart(points: TrendPoint[], label: string): string {
         </figure>`;
 }
 
+/** Popularity tiers for the "in the data" paragraph, widest first so the sentence names a clear range. */
+const TIERS: { label: string; lo: number; hi: number }[] = [
+  { label: "the top 100k", lo: 0, hi: 100_000 },
+  { label: "the top 100k and the top 1M", lo: 100_000, hi: 1_000_000 },
+  { label: "the top 1M and the top 10M", lo: 1_000_000, hi: 10_000_000 },
+  { label: "the top 10M and the top 50M", lo: 10_000_000, hi: 50_000_000 },
+];
+const inTier = (rows: RankRow[], lo: number, hi: number) =>
+  rows.reduce((sum, r) => (r.rank_bucket !== null && r.rank_bucket > lo && r.rank_bucket <= hi ? sum + r.sites : sum), 0);
+
+/**
+ * A paragraph that reads the page's own numbers back as sentences: where its sites sit, the
+ * biggest real examples, where they are by domain, and how they do on Core Web Vitals next to
+ * the category's biggest other technology. Every clause needs its data, or it's left out.
+ */
+function dataStory(plan: PagePlan, t: SeoTechnology, labels: Map<number | null, string>, rival: SeoTechnology | undefined): string {
+  const { rules } = plan;
+  const name = esc(t.name);
+  const out: string[] = [];
+  const tiers = TIERS.map((x) => ({ ...x, sites: inTier(t.by_rank, x.lo, x.hi) })).sort((a, b) => b.sites - a.sites);
+  const top = tiers[0]!;
+  const top10k = within(t.by_rank, 10_000);
+  if (top.sites / t.sites >= 0.4) {
+    out.push(
+      `${pct(top.sites, t.sites)} of ${name} sites rank between ${top.label === "the top 100k" ? "1 and 100,000" : top.label}${top10k > 0 ? `, and ${n(top10k)} make the top 10k` : ", and none make the top 10k"}.`,
+    );
+  }
+  const best = t.top_sites[0]?.rank_bucket;
+  if (best !== undefined) {
+    const first = t.top_sites.filter((s) => s.rank_bucket === best).slice(0, 2);
+    const next = t.top_sites.filter((s) => s.rank_bucket > best);
+    const second = next.filter((s) => s.rank_bucket === next[0]?.rank_bucket).slice(0, 2);
+    const group = (xs: typeof first) => `${listAnd(xs.map((s) => esc(s.domain)))} (${esc((labels.get(xs[0]!.rank_bucket) ?? "").toLowerCase())})`;
+    out.push(`The biggest include ${group(first)}${second.length > 0 ? ` and ${group(second)}` : ""}.`);
+  }
+  const tlds = t.tlds.filter((d) => d.sites > 0);
+  if (tlds.length >= 3) {
+    const [lead, ...rest] = tlds;
+    out.push(`${pct(lead!.sites, t.sites)} are on .${esc(lead!.tld)}. After that come ${listAnd(rest.slice(0, 3).map((d) => `.${esc(d.tld)}`))}.`);
+  }
+  if (rival && t.cwv.tested >= rules.cwvMinTested && rival.cwv.tested >= rules.cwvMinTested) {
+    out.push(`${pct(t.cwv.good, t.cwv.tested)} of ${name} sites with field data pass Core Web Vitals on mobile, against ${pct(rival.cwv.good, rival.cwv.tested)} for ${esc(rival.name)}.`);
+  }
+  return out.join(" ");
+}
+
+/** "about a third", or a percentage when no simple fraction is close. */
+function shareWords(r: number): string {
+  const fractions: [number, string][] = [[1 / 2, "about half"], [1 / 3, "about a third"], [1 / 4, "about a quarter"], [1 / 5, "about a fifth"], [1 / 10, "about a tenth"]];
+  const hit = fractions.find(([f]) => Math.abs(r - f) / f <= 0.12);
+  return hit ? hit[1] : pctText(r * 100);
+}
+
+/** One line per alternative: what it is, then how its footprint compares. Only the first spells out the contrast. */
+function alternativeLine(t: SeoTechnology, other: SeoTechnology, first: boolean): string {
+  const tagline = TECH_PAGE_OVERRIDES[other.slug]?.tagline;
+  const r = other.sites / Math.max(t.sites, 1);
+  const size =
+    r >= 1.1
+      ? `It's on ${r >= 10 ? Math.round(r) : r.toFixed(1)} times as many sites as ${esc(t.name)}`
+      : r <= 0.9
+        ? `It's on ${shareWords(r)} as many sites as ${esc(t.name)}`
+        : `It's on about as many sites as ${esc(t.name)}`;
+  const mine = within(t.by_rank, 100_000), theirs = within(other.by_rank, 100_000);
+  const ratio = (theirs / Math.max(other.sites, 1)) / Math.max(mine / Math.max(t.sites, 1), 1e-9);
+  const big = !first
+    ? `, with ${n(theirs)} in the top 100k`
+    : ratio >= 1.25
+      ? `, and more of them are big: ${n(theirs)} in the top 100k against ${esc(t.name)}'s ${n(mine)}`
+      : ratio <= 0.8
+        ? `, but fewer of them are big: ${n(theirs)} in the top 100k against ${esc(t.name)}'s ${n(mine)}`
+        : `, with ${n(theirs)} in the top 100k`;
+  return `<li><a href="${techPath(other.slug)}">${esc(other.name)}</a>${tagline ? ` is ${esc(tagline)}.` : "."} ${size}${big}.</li>`;
+}
+
 const previousMonthOf = (crawlDate: string) => {
   const d = new Date(`${crawlDate}T00:00:00Z`);
   d.setUTCMonth(d.getUTCMonth() - 1);
@@ -344,6 +419,21 @@ ${t.top_sites
         </ol>
         <p class="seo-note">Highest Chrome UX Report popularity bucket first. Sites inside a bucket aren't ranked against each other.</p>`,
       `<a class="btn btn-small btn-secondary" href="#list">Get all ${n(t.sites)}</a>`,
+    );
+  }
+
+  // A short read of what it is and what the numbers say, under the list people came for.
+  const rivalForStory = main ? plan.ranked(main).find((x) => x.slug !== slug && x.cwv.tested >= rules.cwvMinTested) : undefined;
+  const story = dataStory(plan, t, labels, rivalForStory);
+  const overview = (override?.overview ?? []).map((p) => `<p>${esc(p)}</p>`);
+  if (overview.length === 0 && t.description) overview.push(`<p>${esc(t.description)}</p>`);
+  if (overview.length > 0 || story) {
+    sections += block(
+      "about",
+      `About ${name}`,
+      `        <div class="seo-prose">
+          ${overview.join("\n          ")}${story ? `\n          <h3>In the data</h3>\n          <p>${story}</p>` : ""}${override?.detection ? `\n          <h3>How it's detected</h3>\n          <p>${esc(override.detection)}</p>` : ""}
+        </div>`,
     );
   }
 
@@ -480,7 +570,10 @@ ${rows
             </tbody>
           </table>
         </div>
-        <p class="seo-note">Top 100k sites: how many rank in the Chrome UX Report's top 100,000. Pass CWV: the share of sites with field data passing all three Core Web Vitals on mobile.</p>`,
+        <p class="seo-note">Top 100k sites: how many rank in the Chrome UX Report's top 100,000. Pass CWV: the share of sites with field data passing all three Core Web Vitals on mobile.</p>
+        <ul class="seo-alts">
+${others.map((x, i) => `          ${alternativeLine(t, x, i === 0)}`).join("\n")}
+        </ul>`,
       `<a class="btn btn-small btn-secondary" href="${categoryPath(main.slug)}">All ${n(ranked.length)}</a>`,
     );
   }
@@ -493,8 +586,6 @@ ${rows
 
   // Short notes below the lists.
   const notes: string[] = [];
-  const about = [t.description ? esc(t.description) : "", override?.detection ? esc(override.detection) : ""].filter(Boolean).join(" ");
-  if (about) notes.push(`<div><h3>About ${name}</h3><p>${about}</p></div>`);
   if (t.cwv.tested >= rules.cwvMinTested && data.cwv.tested > 0) {
     const mine = t.cwv.good / t.cwv.tested;
     const base = data.cwv.good / data.cwv.tested;

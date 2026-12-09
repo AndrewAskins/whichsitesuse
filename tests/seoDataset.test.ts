@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Snapshot } from "../src/data/snapshot.js";
 import { buildSeoDataset, slugify, type SeoDataset } from "../src/seo/dataset.js";
-import { buildFixtureSnapshot, detection, QUERY_FIXTURE_ROWS } from "./helpers/fixtureSnapshot.js";
+import { buildFixtureSnapshot, detection, QUERY_FIXTURE_ROWS, site } from "./helpers/fixtureSnapshot.js";
 
 let snapshot: Snapshot;
 let data: SeoDataset;
@@ -115,5 +115,31 @@ describe("co-usage companions", () => {
     expect(slugs).not.toContain("cart-functionality");
     // The filter is on the companion only: Cloudflare's own page still lists Shopify.
     expect(all.technologies.find((t) => t.slug === "cloudflare")!.co_used!.map((c) => c.slug)).toContain("shopify");
+  });
+});
+
+describe("buildSeoDataset vendor sites and featured examples", () => {
+  it("leaves the vendor's own site out of top sites and keeps featured sites the crawl confirms", async () => {
+    const rows = {
+      ...QUERY_FIXTURE_ROWS,
+      sites: [
+        ...QUERY_FIXTURE_ROWS.sites,
+        site({ site_id: 20, domain: "accounts.shopify.com", root_url: "https://accounts.shopify.com/", rank_bucket: 1000, tld: "com" }),
+        site({ site_id: 21, domain: "aloyoga.com", root_url: "https://aloyoga.com/", rank_bucket: 10000, tld: "com" }),
+        site({ site_id: 22, domain: "ring.com", root_url: "https://ring.com/", rank_bucket: 1000, tld: "com" }),
+      ],
+      // ring.com is featured but the crawl doesn't detect Shopify on it here.
+      site_tech: [...QUERY_FIXTURE_ROWS.site_tech, detection(20, 1), detection(21, 1)],
+    };
+    const snap = await Snapshot.open(await buildFixtureSnapshot(rows), { serveHttpArchive: true });
+    try {
+      const d = await buildSeoDataset(snap, { rules, now: new Date("2026-11-20T00:00:00Z") });
+      const shopify = d.technologies.find((t) => t.slug === "shopify")!;
+      expect(shopify.top_sites.map((s) => s.domain)).not.toContain("accounts.shopify.com");
+      expect(shopify.top_sites.map((s) => s.domain)).toContain("aloyoga.com");
+      expect(shopify.featured).toEqual([{ domain: "aloyoga.com", rank_bucket: 10000 }]);
+    } finally {
+      snap.close();
+    }
   });
 });

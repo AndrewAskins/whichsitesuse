@@ -157,13 +157,20 @@ export async function buildSeoDataset(
   // DISTINCT here and in the co-usage sample: a domain listed twice, or a share over 100%, is never right on a page.
   await q(adultListSql(opts.adultDomains ?? []));
   await q(excludedSitesSql());
+  // The vendor's own site (squarespace.com, login.squarespace.com on the Squarespace page) isn't an example of a
+  // customer. Worked out once over the ranked sites and the page technologies, both small, rather than per
+  // site_tech row: a per-row registrable-name expression spilled past the cron's 18 GB disk (Dec 8 rebuild).
+  await q(`
+    CREATE OR REPLACE TEMP TABLE vendor_sites AS
+    SELECT t.tech_id, s.site_id
+    FROM (SELECT site_id, ${registrableNameSql("lower(domain)")} AS name FROM sites WHERE rank_bucket <= ${R.topSitesMaxRank}) s
+    JOIN seo_tech t ON s.name = replace(t.slug, '-', '')`);
   const topSites = await q<{ tech_id: number; domain: string; rank_bucket: number }>(`
     SELECT tech_id, domain, rank_bucket FROM (
       SELECT DISTINCT st.tech_id, s.domain, s.rank_bucket
       FROM site_tech st JOIN seo_tech t USING (tech_id) JOIN sites s USING (site_id)
-      WHERE s.rank_bucket <= ${R.topSitesMaxRank} AND st.site_id NOT IN (SELECT site_id FROM excluded_sites)
-        -- The vendor's own site (squarespace.com, login.squarespace.com on the Squarespace page) isn't an example of a customer.
-        AND ${registrableNameSql("lower(s.domain)")} <> replace(t.slug, '-', ''))
+      ANTI JOIN vendor_sites v ON v.tech_id = st.tech_id AND v.site_id = st.site_id
+      WHERE s.rank_bucket <= ${R.topSitesMaxRank} AND st.site_id NOT IN (SELECT site_id FROM excluded_sites))
     QUALIFY row_number() OVER (PARTITION BY tech_id ORDER BY rank_bucket, hash(domain), domain) <= ${R.topSites}`);
 
   // Featured examples: keep only the listed domains the crawl detects the technology on, and never an excluded site.
@@ -171,9 +178,12 @@ export async function buildSeoDataset(
   const featuredRows = featuredWanted.length
     ? await q<{ slug: string; domain: string; rank_bucket: number | null }>(`
       SELECT DISTINCT t.slug, s.domain, s.rank_bucket
-      FROM site_tech st JOIN seo_tech t USING (tech_id) JOIN sites s USING (site_id)
-      WHERE t.slug || ' ' || s.domain IN (${sqlList(featuredWanted.map((f) => `${f.slug} ${f.domain}`))})
-        AND st.site_id NOT IN (SELECT site_id FROM excluded_sites)`)
+      FROM (VALUES ${featuredWanted.map((f) => `(${sqlList([f.slug])}, ${sqlList([f.domain])})`).join(", ")}) AS f(slug, domain)
+      -- Start from the few listed domains, not from every site_tech row.
+      JOIN sites s ON s.domain = f.domain
+      JOIN seo_tech t ON t.slug = f.slug
+      JOIN site_tech st ON st.site_id = s.site_id AND st.tech_id = t.tech_id
+      WHERE s.site_id NOT IN (SELECT site_id FROM excluded_sites)`)
     : [];
   const featuredFound = new Map(featuredRows.map((r) => [`${r.slug} ${r.domain}`, r.rank_bucket ?? null]));
 

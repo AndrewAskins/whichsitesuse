@@ -47,7 +47,10 @@ export class SeoHolder {
       log.warn("no seo dataset published to R2 yet; technology pages answer 404");
       return;
     }
-    if (this.plan?.data.crawl_date === pointer.crawl_date) return;
+    // A rebuild of the same month (PIPELINE_MODE=seo) keeps the crawl date and changes built_at; older
+    // pointers carry no built_at, so for those the crawl date alone decides.
+    const current = this.plan?.data;
+    if (current && current.crawl_date === pointer.crawl_date && (!pointer.built_at || pointer.built_at === current.built_at)) return;
     const data = await downloadSeoDataset(s3, this.config.R2_BUCKET, pointer.key);
     if (data) this.set(data);
   }

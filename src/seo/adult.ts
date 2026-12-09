@@ -49,6 +49,9 @@ export const ADULT_DOMAINS_EXTRA: readonly string[] = [
   "javwow.com", // Japanese adult video site, WordPress top sites (Nov 2026)
   "19damoa.org", // Korean adult link directory, Wix top sites (Nov 2026)
   "xn--18-3qi3cza3b2a2dxc4b9a.com", // Thai "free 18+ movies" site, WordPress top sites (Nov 2026)
+  "xn--12c1ezaww.com", // Thai adult site (explicit Thai name), WordPress top sites (Nov 2026)
+  "xn--42cf7cgd7gxbd4m7c.cc", // Thai "porn movies" site, WordPress top sites (Nov 2026)
+  "xn--l3ca4b6dsc1b.com", // Thai adult site (explicit Thai name), WordPress top sites (Nov 2026)
 ];
 
 /** HTTP Archive technology names of ad networks that serve adult sites. */

@@ -33,6 +33,8 @@ export interface ApiKey {
   monthly_credit_cap: number | null;
   /** Set when the "key" is an OAuth connection approved for an app like Claude or ChatGPT. */
   oauth_client_id: string | null;
+  /** Lets an admin's key use the admin tools. Off unless that admin turned it on (web/admin.ts). */
+  admin_access: boolean;
   last_used_at: Date | null;
   revoked_at: Date | null;
   created_at: Date;
@@ -40,7 +42,7 @@ export interface ApiKey {
 
 const ACCOUNT_COLS = `id, email, email_normalized, email_domain, email_verified_at, status, suspended_reason,
   plan, plan_status, plan_renews_at, stripe_customer_id, stripe_subscription_id, first_paid_at, is_admin, password_set_at, signup_attribution, created_at`;
-const KEY_COLS = `id, account_id, name, prefix, monthly_credit_cap, oauth_client_id, last_used_at, revoked_at, created_at`;
+const KEY_COLS = `id, account_id, name, prefix, monthly_credit_cap, oauth_client_id, admin_access, last_used_at, revoked_at, created_at`;
 
 /** Keys look like wsu_live_<random>. The prefix shown in the dashboard is the first 12 characters. */
 export const KEY_PREFIX = "wsu_live_";
@@ -53,6 +55,11 @@ export const OAUTH_ACCESS_PREFIX = "wsu_oat_";
  */
 export function isTrial(account: Pick<Account, "first_paid_at" | "plan" | "plan_status">): boolean {
   return account.first_paid_at === null && !(account.plan !== "none" && account.plan_status === "active");
+}
+
+/** Whether a call may use the admin tools: an admin's account, through a key or app they turned them on for. */
+export function hasAdminAccess(caller: { account: Pick<Account, "is_admin" | "status">; key: Pick<ApiKey, "admin_access"> } | null | undefined): boolean {
+  return Boolean(caller && caller.account.is_admin && caller.account.status === "active" && caller.key.admin_access);
 }
 
 export class Accounts {
@@ -153,6 +160,16 @@ export class Accounts {
       [accountId],
     );
     return res.rowCount ?? 0;
+  }
+
+  /** Turns the admin tools on or off for one of an admin's own live keys or connected apps. */
+  async setKeyAdminAccess(accountId: string, keyId: string, on: boolean): Promise<boolean> {
+    const res = await this.db.query(
+      `UPDATE api_keys k SET admin_access = $3 FROM accounts a
+        WHERE k.id = $1 AND k.account_id = $2 AND k.revoked_at IS NULL AND a.id = k.account_id AND a.is_admin`,
+      [keyId, accountId, on],
+    );
+    return (res.rowCount ?? 0) > 0;
   }
 
   /** Only the account owner sets a cap, from the dashboard; null removes it. */

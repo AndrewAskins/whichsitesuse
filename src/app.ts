@@ -8,7 +8,7 @@ import type { GateDeps } from "./http/gate.js";
 import { mcpHandler } from "./http/mcp.js";
 import { publicCors, publicRouter } from "./http/public.js";
 import { restRouter } from "./http/rest.js";
-import { operations as allOperations } from "./operations/index.js";
+import { adminOperations, operations as publicOperations } from "./operations/index.js";
 import type { Operation } from "./operations/types.js";
 import { ogRouter } from "./og/routes.js";
 import { seoRouter } from "./seo/routes.js";
@@ -38,7 +38,7 @@ export function createApp({
   getSnapshot,
   services = null,
   limiter = new RateLimiter(),
-  operations = allOperations,
+  operations = publicOperations,
   getSeoPlan = () => null,
 }: AppDeps) {
   const app = express();
@@ -68,7 +68,9 @@ export function createApp({
   });
 
   app.use("/v1/public", publicRouter({ config, getSnapshot, services }));
-  app.use("/v1", restRouter(operations, deps));
+  // The admin tools need accounts to check who's calling; the gate hides them from everyone else.
+  const served = services ? [...operations, ...adminOperations] : operations;
+  app.use("/v1", restRouter(served, deps));
 
   if (services) app.use(oauthApiRoutes(services));
 
@@ -78,7 +80,7 @@ export function createApp({
     res.type("text/plain").send(config.OPENAI_APPS_CHALLENGE);
   });
 
-  const mcp = mcpHandler(operations, deps, VERSION);
+  const mcp = mcpHandler(served, deps, VERSION);
   app.use("/mcp", cors);
   app.post("/mcp", mcp);
   // Stateless server: no SSE stream to resume and no session to delete.

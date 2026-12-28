@@ -1,6 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import { z } from "zod";
 import { loadDashboard, pendingRequestCount, recentSignals, type SignalRow } from "../abuse/stats.js";
+import { DeletionError, deleteAccount, type DeletionPlan } from "../auth/deleteAccount.js";
 import { grantFreeCredits } from "../auth/freeGrant.js";
 import { FREE_GRANT, GRANT_SIGNALS } from "../billing/plans.js";
 import { log } from "../log.js";
@@ -39,6 +40,13 @@ const MESSAGES: Record<string, (n: number | null) => string> = {
   domain_removed: () => "Domain removed from the allowlist.",
   support_done: () => "Marked done.",
   support_reopened: () => "Reopened.",
+  admin_tools_on: () => "Admin tools are on for that key or app. Anything that holds it can delete accounts.",
+  admin_tools_off: () => "Admin tools are off for that key or app.",
+  key_unchanged: () => "That key couldn't be changed. Only your own live keys can use admin tools.",
+  delete_no_match: () => "Nothing was deleted: the email and id you typed don't both match this account.",
+  delete_admin_account: () => "Nothing was deleted: this is an admin's account.",
+  delete_subscription_active: () => "Nothing was deleted: this account still has a subscription. Cancel it in Stripe first, and settle any refund.",
+  delete_billing_unavailable: () => "Nothing was deleted: Stripe isn't reachable to check for a subscription.",
   support_unchanged: () => "That request had already changed.",
 };
 
@@ -345,12 +353,15 @@ export function adminRoutes(services: Services): Router {
     ]);
     const csrf = csrfField(locals(res).csrf);
     const suspended = account.status === "suspended";
+    // Admin tools (delete_account) work only through an admin's own keys and apps, one by one.
+    const own = account.id === locals(res).account!.id;
     await render(
       req,
       res,
       account.email,
       html`<h1>${account.email}</h1>
       <table>
+        <tr><th>account id</th><td class="mono">${account.id}</td></tr>
         <tr><th>status</th><td>${suspended ? html`<span class="mark">suspended</span> ${account.suspended_reason ?? ""}` : account.status}</td></tr>
         <tr><th>plan</th><td>${account.plan}${account.plan_status ? ` (${account.plan_status})` : ""}${account.plan_renews_at ? `, renews ${fmtDate(account.plan_renews_at)}` : ""}</td></tr>
         <tr><th>first paid</th><td>${account.first_paid_at ? fmtDate(account.first_paid_at) : "never (trial caps)"}</td></tr>
@@ -381,12 +392,29 @@ export function adminRoutes(services: Services): Router {
         <div class="row"><input id="credits" name="credits" inputmode="numeric" pattern="[0-9]*" required placeholder="credits">
           <input name="note" required maxlength="500" placeholder="note" aria-label="Note"><button>add credits</button></div></form>
 
+      <h2>Delete account</h2>
+      ${account.is_admin
+        ? html`<p class="muted">Admin accounts can't be deleted here.</p>`
+        : html`<p>For someone who asked us to close their account. It can't be undone.</p>
+          <p class="muted">Erased: the account, sessions, sign-in links, API keys, connected apps, credits and support messages.
+            Kept without any link to them, as the privacy page says: usage records, abuse records and the free-credit decision. Stripe keeps its billing records.</p>
+          <form method="post" action="/admin/accounts/${id}/delete">${csrf}
+            <label for="confirm_email">Type the account's email and id, from their request, to confirm</label>
+            <div class="row"><input id="confirm_email" name="email" type="email" required autocomplete="off" placeholder="email">
+              <input name="account_id" required autocomplete="off" placeholder="account id" aria-label="Account id"><button>delete for good</button></div></form>`}
+
       <h2>API keys</h2>
       ${keys.length
-        ? html`<table><tr><th>name</th><th>prefix</th><th>cap</th><th>last used</th><th>state</th></tr>
+        ? html`<table><tr><th>name</th><th>prefix</th><th>cap</th><th>last used</th><th>state</th>${own ? html`<th>admin tools</th>` : ""}</tr>
           ${keys.map(
             (k) => html`<tr><td>${k.name}</td><td class="mono">${k.prefix}…</td><td>${k.monthly_credit_cap === null ? "" : fmtNum(k.monthly_credit_cap)}</td>
-              <td>${fmtDate(k.last_used_at)}</td><td>${k.revoked_at ? `revoked ${fmtDate(k.revoked_at)}` : "active"}</td></tr>`,
+              <td>${fmtDate(k.last_used_at)}</td><td>${k.revoked_at ? `revoked ${fmtDate(k.revoked_at)}` : "active"}</td>
+              ${own
+                ? html`<td>${k.revoked_at
+                    ? ""
+                    : html`<form method="post" action="/admin/keys/${k.id}/admin-tools">${csrf}<input type="hidden" name="on" value="${k.admin_access ? "0" : "1"}">
+                      <button class="secondary small">${k.admin_access ? "turn off" : "turn on"}</button></form>`}</td>`
+                : ""}</tr>`,
           )}</table>`
         : html`<p class="muted">No keys.</p>`}
 
@@ -432,6 +460,42 @@ export function adminRoutes(services: Services): Router {
     if (!UUID.test(id) || !(await accounts.byId(id))) return notFound(req, res, "account");
     await accounts.setSuspended(id, false, null);
     redirectWith(res, `/accounts/${id}`, "unsuspended");
+  });
+
+  /** Closes an account at its owner's request. The same code as the delete_account tool. */
+  router.post("/accounts/:id/delete", requireCsrf, async (req, res) => {
+    const id = String(req.params.id);
+    if (!UUID.test(id) || !(await accounts.byId(id))) return notFound(req, res, "account");
+    const typedId = String(req.body?.account_id ?? "").trim().toLowerCase();
+    if (typedId !== id.toLowerCase()) return redirectWith(res, `/accounts/${id}`, "delete_no_match");
+    let done: DeletionPlan;
+    try {
+      done = await deleteAccount(services, { accountId: id, email: String(req.body?.email ?? ""), deletedBy: adminEmail(res) });
+    } catch (err) {
+      if (!(err instanceof DeletionError)) throw err;
+      return redirectWith(res, `/accounts/${id}`, `delete_${err.code}`);
+    }
+    const list = (rows: object) =>
+      html`<table>${Object.entries(rows).map(([k, n]) => html`<tr><td>${k.replaceAll("_", " ")}</td><td>${fmtNum(n as number)}</td></tr>`)}</table>`;
+    await render(
+      req,
+      res,
+      "Account deleted",
+      html`<h1>Account deleted</h1>
+      <p>${done.email} <span class="mono muted">${done.account_id}</span> is gone. Copy what you need: this page won't show again.</p>
+      <h2>Left to do by hand</h2>
+      <ul>${done.by_hand.map((s) => html`<li>${s}</li>`)}</ul>
+      <h2>Erased</h2>${list(done.erased)}
+      <h2>Kept, no longer linked to them</h2>${list(done.kept)}`,
+    );
+  });
+
+  router.post("/keys/:id/admin-tools", requireCsrf, async (req, res) => {
+    const id = String(req.params.id);
+    const me = locals(res).account!.id;
+    const on = req.body?.on === "1";
+    const changed = UUID.test(id) && (await accounts.setKeyAdminAccess(me, id, on));
+    redirectWith(res, `/accounts/${me}`, changed ? (on ? "admin_tools_on" : "admin_tools_off") : "key_unchanged");
   });
 
   const creditsForm = z.object({

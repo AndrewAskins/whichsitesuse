@@ -3,7 +3,7 @@ import { z } from "zod";
 import { log } from "../log.js";
 import { OperationError, type Operation } from "../operations/types.js";
 import { wwwAuthenticate } from "../web/oauth.js";
-import { credentialFrom, runOperation, type GateDeps } from "./gate.js";
+import { credentialFrom, requireAdminCaller, runOperation, type GateDeps } from "./gate.js";
 
 /** Mounts each operation at /v1<path>, sharing its schema, handler and billing gate with MCP. */
 export function restRouter(operations: Operation<z.ZodRawShape, unknown>[], deps: GateDeps): Router {
@@ -11,12 +11,15 @@ export function restRouter(operations: Operation<z.ZodRawShape, unknown>[], deps
   for (const op of operations) {
     router[op.rest.method](op.rest.path, async (req: Request, res: Response) => {
       const raw = op.rest.method === "get" ? { ...req.query, ...req.params } : { ...req.body, ...req.params };
+      const credential = credentialFrom(req.headers);
       try {
+        // Checked before the inputs are, so a bad request doesn't reveal that the endpoint exists.
+        const caller = op.adminOnly ? await requireAdminCaller(credential, deps.services) : undefined;
         const input = parseInput(op, raw);
         const body = await runOperation(
           op,
           input,
-          { channel: "rest", credential: credentialFrom(req.headers), ip: req.ip ?? "unknown", userAgent: req.get("user-agent") },
+          { channel: "rest", credential, caller, ip: req.ip ?? "unknown", userAgent: req.get("user-agent") },
           deps,
         );
         if (op.csv && input.format === "csv") {

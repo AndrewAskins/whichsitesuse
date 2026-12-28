@@ -11,7 +11,7 @@ import { log } from "../log.js";
 import type { Services } from "../services.js";
 import { clampUnits } from "./checkoutLinks.js";
 import { PLANS, TOPUP, type PlanId } from "./plans.js";
-import { LIVE_SUBSCRIPTION, itemForPrice } from "./stripe.js";
+import { ENDED_SUBSCRIPTION, LIVE_SUBSCRIPTION, itemForPrice } from "./stripe.js";
 
 const DAY_MS = 24 * 3600 * 1000;
 
@@ -467,9 +467,6 @@ async function paymentSource(stripe: Stripe, pi: string | null): Promise<string 
 }
 
 // --- Helpers ----------------------------------------------------------------
-
-/** Subscription states that end the plan. */
-const ENDED_SUBSCRIPTION = new Set(["canceled", "incomplete_expired"]);
 
 /** The subscription as Stripe has it now; the event's copy only if Stripe no longer knows it. */
 async function currentSubscription(stripe: Stripe, sub: Stripe.Subscription): Promise<Stripe.Subscription> {

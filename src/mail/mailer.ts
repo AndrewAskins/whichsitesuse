@@ -33,6 +33,8 @@ export interface Mail {
 
 export interface Mailer {
   send(mail: Mail): Promise<void>;
+  /** Whether the email service holds a contact for this address; null when it can't say. */
+  hasContact(email: string): Promise<boolean | null>;
 }
 
 /** Sends through Loops when LOOPS_API_KEY is set; otherwise logs the mail (local work and tests). */
@@ -56,6 +58,9 @@ export class LogMailer implements Mailer {
     this.sent.push(mail);
     log.info({ to: mail.to, template: mail.template, subject: mail.subject, text: mail.text }, "email (logged, not sent)");
   }
+  async hasContact(): Promise<boolean | null> {
+    return false;
+  }
 }
 
 /** Loops' transactional API: https://loops.so/docs/api-reference/send-transactional-email */
@@ -77,5 +82,20 @@ export class LoopsMailer implements Mailer {
       body: JSON.stringify({ transactionalId, email: mail.to, dataVariables: mail.data }),
     });
     if (!res.ok) throw new Error(`Loops refused the ${mail.template} email: ${res.status} ${await res.text()}`);
+  }
+
+  /** Transactional sends make no contact, so this only finds one that something else added. */
+  async hasContact(email: string): Promise<boolean | null> {
+    try {
+      const res = await this.fetcher(`https://app.loops.so/api/v1/contacts/find?${new URLSearchParams({ email })}`, {
+        headers: { Authorization: `Bearer ${this.apiKey}` },
+      });
+      const found: unknown = res.ok ? await res.json() : null;
+      if (Array.isArray(found)) return found.length > 0;
+      log.warn({ status: res.status }, "Loops contact lookup failed");
+    } catch (err) {
+      log.warn({ err: (err as Error).message }, "Loops contact lookup failed");
+    }
+    return null;
   }
 }

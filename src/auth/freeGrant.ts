@@ -4,6 +4,7 @@ import { FREE_GRANT, GRANT_SIGNALS } from "../billing/plans.js";
 import { withTransaction } from "../db/pool.js";
 import type { Services } from "../services.js";
 import type { Account } from "./accounts.js";
+import { closedInbox } from "./deleteAccount.js";
 import { emailDomainStatus } from "./emailLists.js";
 
 /** Outcome of the free-grant check at email verification. */
@@ -47,7 +48,7 @@ export async function decideFreeGrant(services: Services, account: Account): Pro
     await c.query("SELECT pg_advisory_xact_lock($1)", [GRANT_DECISION_LOCK]);
     const already = await c.query(`SELECT 1 FROM free_grants WHERE account_id = $1`, [account.id]);
     if (already.rowCount) return (await currentGrant(services, account.id, c))!;
-    const reason = domain === "work" || domain === "allowed" ? await withheldReason(c, account, fp, prefix) : "not_work_email";
+    const reason = domain === "work" || domain === "allowed" ? await withheldReason(services, c, account, fp, prefix) : "not_work_email";
     if (reason) {
       await c.query(
         `INSERT INTO free_grants (account_id, email_normalized, status, reason, credits, ip, ip_prefix, fingerprint_hash)
@@ -84,15 +85,20 @@ const GRANT_DECISION_LOCK = 727002;
 
 /** Checks run inside the decision's transaction, after the work-email check. */
 async function withheldReason(
+  services: Services,
   c: pg.PoolClient,
   account: Account,
   fingerprint: string | null,
   prefix: string | null,
 ): Promise<GrantWithheldReason | null> {
-  // One grant per person: the same inbox (normalized) can't have had one on another account.
+  // One grant per person: the same inbox (normalized) can't have had one on another account,
+  // or on one that has since been deleted.
   const sameEmail = await c.query(
-    `SELECT 1 FROM free_grants WHERE email_normalized = $1 AND account_id <> $2 LIMIT 1`,
-    [account.email_normalized, account.id],
+    `SELECT 1 FROM free_grants
+      WHERE (email_normalized = $1 AND account_id <> $2)
+         OR (email_normalized = $3 AND status <> 'withheld')
+      LIMIT 1`,
+    [account.email_normalized, account.id, closedInbox(services.config, account.email_normalized)],
   );
   if (sameEmail.rowCount) return "already_granted";
 

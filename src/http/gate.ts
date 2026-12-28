@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import { isTrial } from "../auth/accounts.js";
+import { hasAdminAccess, isTrial } from "../auth/accounts.js";
 import { InsufficientCreditsError } from "../billing/ledger.js";
 import { RATE_LIMITS, TRIAL_CAPS } from "../billing/plans.js";
 import type { Config } from "../config.js";
@@ -60,6 +60,8 @@ export async function runOperation(
   const pricing = op.pricing ?? "free";
   const caller = call.caller ?? (await identify(call.credential, services));
 
+  if (op.adminOnly && !hasAdminAccess(caller)) throw noSuchEndpoint();
+
   if (caller) {
     if (caller.account.status === "suspended") {
       throw new OperationError("account_suspended", "This account is suspended. Reply to any WhichSitesUse email to sort it out.");
@@ -82,12 +84,14 @@ export async function runOperation(
   const billing = caller && services ? await billingFor(caller, input, services, config) : noBilling(config);
   const ctx: OperationContext = { config, snapshot: deps.getSnapshot(), caller, billing, services, channel: call.channel };
 
+  // What the usage record keeps of the inputs.
+  const recorded = op.adminOnly ? {} : input;
   let result;
   try {
     result = await op.run(input, ctx);
   } catch (err) {
     if (caller && services) {
-      void recordUsage(services, caller, op.name, call.channel, 0, input, err);
+      void recordUsage(services, caller, op.name, call.channel, 0, recorded, err);
       captureCall(services, caller, op.name, call, 0, err);
     }
     throw err;
@@ -98,14 +102,14 @@ export async function runOperation(
     if (!caller || !services) throw new Error(`${op.name} spent credits without a signed-in caller`);
     try {
       billing.require(result.credits_used);
-      remaining = await charge(services, caller, op.name, call.channel, result.credits_used, input, config);
+      remaining = await charge(services, caller, op.name, call.channel, result.credits_used, recorded, config);
     } catch (err) {
       captureCall(services, caller, op.name, call, 0, err);
       throw err;
     }
     captureCall(services, caller, op.name, call, result.credits_used, null);
   } else if (caller && services) {
-    void recordUsage(services, caller, op.name, call.channel, 0, input, null);
+    void recordUsage(services, caller, op.name, call.channel, 0, recorded, null);
     captureCall(services, caller, op.name, call, 0, null);
   }
   return envelope(result, ctx, remaining);
@@ -146,6 +150,16 @@ async function identify(credential: string | undefined, services: Services | nul
     );
   }
   return found;
+}
+
+/** What an admin-only operation says to anyone else: the same as a path that doesn't exist. */
+const noSuchEndpoint = () => new OperationError("not_found", "No such endpoint.");
+
+/** The caller behind a credential with admin tools turned on; anyone else gets a plain 404. */
+export async function requireAdminCaller(credential: string | undefined, services: Services | null): Promise<Caller> {
+  const caller = credential && services ? await services.accounts.authenticate(credential) : null;
+  if (!caller || !hasAdminAccess(caller)) throw noSuchEndpoint();
+  return caller;
 }
 
 function rateLimit(limiter: RateLimiter, key: string, limit: number) {

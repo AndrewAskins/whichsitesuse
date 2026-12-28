@@ -64,7 +64,7 @@ describe.skipIf(!TEST_DATABASE_URL)("abuse alerts", () => {
     expect(t.mailer.sent).toHaveLength(1);
     expect(t.mailer.sent[0]).toMatchObject({ to: "alerts@example.com", text: "Body" });
 
-    const broken: Mailer = { send: async (_m: Mail) => Promise.reject(new Error("down")) };
+    const broken: Mailer = { hasContact: async () => false, send: async (_m: Mail) => Promise.reject(new Error("down")) };
     expect(await alertAdmin({ ...services, mailer: broken }, "test", "k2", "S", "B")).toBe(true);
     expect((await recentAlerts(services.db)).map((a) => a.dedupe_key)).toEqual(["k2", "k1"]);
   });

@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import type { z } from "zod";
+import { hasAdminAccess } from "../auth/accounts.js";
 import { withoutCheckout } from "../operations/billing.js";
 import type { Envelope } from "../operations/envelope.js";
 import type { Operation } from "../operations/types.js";
@@ -74,6 +75,7 @@ export function buildMcpServer(
   );
 
   for (const op of operations) {
+    if (op.adminOnly && !hasAdminAccess(call.caller)) continue;
     const variant = noCommerce ? op.noCommerce : undefined;
     if (variant === "hide") continue;
     server.registerTool(
@@ -82,13 +84,13 @@ export function buildMcpServer(
         title: op.title,
         description: variant?.description ?? op.description,
         inputSchema: op.input.shape,
-        // Directories check these. No tool deletes or overwrites anything: buy_credits only
+        // Directories check these. No public tool deletes or overwrites anything: buy_credits only
         // makes a checkout link that a human opens and pays, and contact_support sends one message.
         annotations: {
           // The Claude directory reads the listing name from annotations.title, not the tool's title.
           title: op.title,
           readOnlyHint: op.rest.method === "get",
-          destructiveHint: false,
+          destructiveHint: op.destructive ?? false,
           idempotentHint: op.rest.method === "get",
           openWorldHint: false,
         },

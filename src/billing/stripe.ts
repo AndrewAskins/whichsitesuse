@@ -95,6 +95,9 @@ function requireStripe(services: Services): Stripe {
 /** Subscription states in which a second plan checkout would start a second subscription. */
 export const LIVE_SUBSCRIPTION = new Set(["active", "trialing", "past_due"]);
 
+/** Subscription states that end the plan: nothing more is billed. */
+export const ENDED_SUBSCRIPTION = new Set(["canceled", "incomplete_expired"]);
+
 export function hasActiveSubscription(account: Pick<Account, "stripe_subscription_id" | "plan_status">): boolean {
   return account.stripe_subscription_id !== null && LIVE_SUBSCRIPTION.has(account.plan_status ?? "");
 }

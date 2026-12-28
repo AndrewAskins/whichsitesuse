@@ -125,6 +125,16 @@ REST takes lists as `technologies=shopify,klaviyo` or repeated params, and CWV a
   `support_requests` and email `SUPPORT_EMAIL` (Reply-To the customer, via the support template; the admin-alert
   template until that is set), with the account's plan, credits and
   last week's errors. 3 an hour and 10 a day per account; a repeat of the same message within a day isn't re-sent.
+- **Deleting an account** (`src/auth/deleteAccount.ts`): for someone who asked us to close theirs. Admins only, from
+  the account's page in `/admin`, the `delete_account` MCP tool or `POST /v1/admin/accounts/:account_id/delete`. All
+  three need the account's id and email to match; the tool and the endpoint preview unless `confirm` is true. It
+  refuses admin accounts and any account with a subscription that could still bill. Sessions, links, keys, connected
+  apps, credits and support messages go; usage records, abuse records and the free-credit decision stay with no link to
+  the account and no address (the decision keeps a keyed hash, so the same inbox can't claim twice), which is what the
+  privacy page says. The PostHog person and events are deleted by hand: the app's key can only send events.
+- **Admin tools** (`Operation.adminOnly`): an operation marked this way is listed and served only to an admin's own key
+  or connected app that they turned on under "admin tools" on their account page in `/admin`. Every key starts with it
+  off. To anyone else the tool isn't listed and the endpoint answers 404. Inputs aren't stored in usage records.
 - Background jobs run in the web service (`src/jobs.ts`): hourly credit expiry, weekly email-list refresh.
 
 ## Running locally

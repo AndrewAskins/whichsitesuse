@@ -61,6 +61,14 @@ export interface Operation<S extends z.ZodRawShape = z.ZodRawShape, T = unknown>
    * free; "free" ones (the default) also answer anonymous, rate-limited calls.
    */
   pricing?: "free" | "account" | "paid";
+  /**
+   * Only for an admin's key or connected app with admin tools turned on (auth/accounts.ts hasAdminAccess).
+   * To everyone else the tool isn't listed and the endpoint doesn't exist. Its inputs aren't written to
+   * usage records, since they can name a customer.
+   */
+  adminOnly?: boolean;
+  /** MCP only: tells the client that the tool deletes things. */
+  destructive?: boolean;
   input: z.ZodObject<S>;
   run(input: z.infer<z.ZodObject<S>>, ctx: OperationContext): Promise<OperationResult<T>>;
   /**
@@ -82,6 +90,7 @@ export type ErrorCode =
   | "export_not_allowed"
   | "insufficient_credits"
   | "not_found"
+  | "conflict"
   | "rate_limited"
   | "billing_unavailable"
   | "snapshot_unavailable"
@@ -94,6 +103,7 @@ const HTTP_STATUS: Record<ErrorCode, number> = {
   export_not_allowed: 403,
   insufficient_credits: 402,
   not_found: 404,
+  conflict: 409,
   rate_limited: 429,
   billing_unavailable: 503,
   snapshot_unavailable: 503,
